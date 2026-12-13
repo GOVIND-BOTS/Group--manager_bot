@@ -92,7 +92,7 @@ def _save():
     temp.replace(STORE)
 
 def enabled(chat_id, key):
-    return bool(_CACHE.get(str(chat_id), {}).get(key, False))
+    return bool(_CACHE.get(str(chat_id), {}).get(key, key == "check_links"))
 
 def _set(chat_id, key, value):
     _CACHE.setdefault(str(chat_id), {})[key] = bool(value)
