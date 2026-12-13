@@ -10,6 +10,7 @@ if sys.version_info >= (3, 10):
 import os
 import re
 import json
+from urllib.parse import urlsplit
 from pathlib import Path
 
 from pyrogram import Client, filters
@@ -71,25 +72,55 @@ def save_data():
     )
 
 
-def buttons(chat_id=None):
-    add_url = (
-        f"https://t.me/{BOT_USERNAME}?startgroup=true"
-        if BOT_USERNAME else "https://t.me/"
-    )
+def _valid_button_url(value):
+    """Return a Telegram-safe HTTP(S) URL, or None for blank/placeholders."""
+    value = (value or "").strip()
+    if not value:
+        return None
+    try:
+        parsed = urlsplit(value)
+        if parsed.scheme not in ("https", "http") or not parsed.netloc:
+            return None
+        if parsed.hostname in ("t.me", "www.t.me", "telegram.me", "www.telegram.me"):
+            path = parsed.path.strip("/")
+            if not path or path.lower() in ("yourgroup", "yourchannel", "yourbot"):
+                return None
+        return value
+    except ValueError:
+        return None
 
-    rows = [
-        [
-            InlineKeyboardButton("👤 Owner", url=OWNER_URL),
-            InlineKeyboardButton("➕ Add Me To Your Group", url=add_url)
-        ],
-        [
-            InlineKeyboardButton("📢 Group / Channel", url=GROUP_URL),
-            InlineKeyboardButton("📡 Updates Channel", url=CHANNEL_URL)
-        ]
-    ]
+
+def buttons(chat_id=None):
+    rows = []
+    owner_url = _valid_button_url(OWNER_URL)
+    add_url = (
+        _valid_button_url(f"https://t.me/{BOT_USERNAME}?startgroup=true")
+        if BOT_USERNAME else None
+    )
+    group_url = _valid_button_url(GROUP_URL)
+    channel_url = _valid_button_url(CHANNEL_URL)
+
+    first_row = []
+    if owner_url:
+        first_row.append(InlineKeyboardButton("👤 Owner", url=owner_url))
+    if add_url:
+        first_row.append(InlineKeyboardButton("➕ Add Me To Your Group", url=add_url))
+    if first_row:
+        rows.append(first_row)
+
+    second_row = []
+    if group_url:
+        second_row.append(InlineKeyboardButton("📢 Group / Channel", url=group_url))
+    if channel_url:
+        second_row.append(InlineKeyboardButton("📡 Updates Channel", url=channel_url))
+    if second_row:
+        rows.append(second_row)
+
     if chat_id and chat_id < 0:
         rows.insert(0, [InlineKeyboardButton("⚙️ Group Settings", callback_data=f"gm:home:{chat_id}")])
-    return InlineKeyboardMarkup(rows)
+
+    # Telegram rejects an empty inline keyboard; return None when no links are configured.
+    return InlineKeyboardMarkup(rows) if rows else None
 
 
 async def is_admin(message):
