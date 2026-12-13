@@ -23,6 +23,7 @@ from pyrogram.errors import ChatAdminRequired, UserAdminInvalid, RPCError, Butto
 from bio_link_warn import register_bio_link_handlers
 from settings import register_settings_handlers
 from ui import styled_button, reply_styled, stylize_text
+from storage import load_state, save_state
 # =============================================================
 
 API_ID = int(os.getenv("API_ID", "0"))
@@ -66,7 +67,15 @@ def load_data():
         return {"global_bans": set(), "global_mutes": set()}
 
 
-DATA = load_data()
+_LEGACY_DATA = load_data()
+DATA = load_state("moderation_data", {
+    "global_bans": sorted(_LEGACY_DATA["global_bans"]),
+    "global_mutes": sorted(_LEGACY_DATA["global_mutes"]),
+})
+DATA = {
+    "global_bans": set(DATA.get("global_bans", [])),
+    "global_mutes": set(DATA.get("global_mutes", [])),
+}
 
 
 def save_data():
@@ -77,6 +86,10 @@ def save_data():
         }, indent=2),
         encoding="utf-8"
     )
+    save_state("moderation_data", {
+        "global_bans": sorted(DATA["global_bans"]),
+        "global_mutes": sorted(DATA["global_mutes"]),
+    })
 
 
 def _valid_button_url(value):
@@ -544,13 +557,14 @@ def _load_warn_data():
         return {}
 
 
-WARN_DATA = _load_warn_data()
+WARN_DATA = load_state("warning_data", _load_warn_data())
 
 
 def _save_warn_data():
     temp = WARN_DATA_FILE.with_suffix(".tmp")
     temp.write_text(json.dumps(WARN_DATA, indent=2), encoding="utf-8")
     temp.replace(WARN_DATA_FILE)
+    save_state("warning_data", WARN_DATA)
 
 
 def _warn_settings(chat_id):
