@@ -14,13 +14,14 @@ from urllib.parse import urlsplit
 from pathlib import Path
 
 from pyrogram import Client, filters
-from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, ChatPermissions
+from pyrogram.types import InlineKeyboardMarkup, ChatPermissions
 from pyrogram.enums import ChatMemberStatus, ParseMode
 from pyrogram.errors import ChatAdminRequired, UserAdminInvalid, RPCError, ButtonUrlInvalid
 
 # ==================== BIO LINK WARN IMPORT ====================
 from bio_link_warn import register_bio_link_handlers
 from settings import register_settings_handlers
+from ui import styled_button, reply_styled, stylize_text
 # =============================================================
 
 API_ID = int(os.getenv("API_ID", "0"))
@@ -139,28 +140,28 @@ def help_main_keyboard():
     items = list(HELP_CATEGORIES.items())
     for i in range(0, len(items), 2):
         rows.append([
-            InlineKeyboardButton(items[j][1][0], callback_data=f"icchelp:cat:{items[j][0]}")
+            styled_button(items[j][1][0], callback_data=f"icchelp:cat:{items[j][0]}")
             for j in range(i, min(i + 2, len(items)))
         ])
-    rows.append([InlineKeyboardButton("🔐 BOT PERMISSIONS", callback_data="iccperm:show")])
+    rows.append([styled_button("🔐 BOT PERMISSIONS", callback_data="iccperm:show")])
     rows.append([
-        InlineKeyboardButton("📋 GROUP SETTINGS GUIDE", callback_data="icchelp:cat:protection"),
-        InlineKeyboardButton("👑 OWNER", url=OWNER_URL) if _valid_button_url(OWNER_URL) else InlineKeyboardButton("🏠 HOME", callback_data="icchelp:home"),
+        styled_button("📋 GROUP SETTINGS GUIDE", callback_data="icchelp:cat:protection"),
+        styled_button("👑 OWNER", url=OWNER_URL) if _valid_button_url(OWNER_URL) else styled_button("🏠 HOME", callback_data="icchelp:home"),
     ])
     return InlineKeyboardMarkup(rows)
 
 
 def start_keyboard(chat_id):
     rows = [
-        [InlineKeyboardButton("📚 HELP & COMMANDS", callback_data="icchelp:home")],
-        [InlineKeyboardButton("🔐 REQUIRED PERMISSIONS", callback_data="iccperm:show")],
+        [styled_button("📚 HELP & COMMANDS", callback_data="icchelp:home")],
+        [styled_button("🔐 REQUIRED PERMISSIONS", callback_data="iccperm:show")],
     ]
     owner_url = _valid_button_url(OWNER_URL)
     add_url = _valid_button_url(f"https://t.me/{BOT_USERNAME}?startgroup=true") if BOT_USERNAME else None
     if owner_url:
-        rows.append([InlineKeyboardButton("👑 GOVIND BOTS ICC OWNER", url=owner_url)])
+        rows.append([styled_button("👑 GOVIND BOTS ICC OWNER", url=owner_url)])
     if add_url:
-        rows.append([InlineKeyboardButton("➕ ADD TO YOUR GROUP", url=add_url)])
+        rows.append([styled_button("➕ ADD TO YOUR GROUP", url=add_url)])
     return InlineKeyboardMarkup(rows)
 
 
@@ -185,13 +186,13 @@ async def reply_with_safe_buttons(message, text, chat_id=None, image_name=None, 
             pass
 
     try:
-        return await message.reply_text(
+        return await reply_styled(message, 
             text,
             reply_markup=markup,
             disable_web_page_preview=True,
         )
     except ButtonUrlInvalid:
-        return await message.reply_text(
+        return await reply_styled(message, 
             text,
             disable_web_page_preview=True,
         )
@@ -209,22 +210,22 @@ def buttons(chat_id=None):
 
     first_row = []
     if owner_url:
-        first_row.append(InlineKeyboardButton("👤 Owner", url=owner_url))
+        first_row.append(styled_button("👤 Owner", url=owner_url))
     if add_url:
-        first_row.append(InlineKeyboardButton("➕ Add Me To Your Group", url=add_url))
+        first_row.append(styled_button("➕ Add Me To Your Group", url=add_url))
     if first_row:
         rows.append(first_row)
 
     second_row = []
     if group_url:
-        second_row.append(InlineKeyboardButton("📢 Group / Channel", url=group_url))
+        second_row.append(styled_button("📢 Group / Channel", url=group_url))
     if channel_url:
-        second_row.append(InlineKeyboardButton("📡 Updates Channel", url=channel_url))
+        second_row.append(styled_button("📡 Updates Channel", url=channel_url))
     if second_row:
         rows.append(second_row)
 
     if chat_id and chat_id < 0:
-        rows.insert(0, [InlineKeyboardButton("⚙️ Group Settings", callback_data=f"gm:home:{chat_id}")])
+        rows.insert(0, [styled_button("⚙️ Group Settings", callback_data=f"gm:home:{chat_id}")])
 
     # Telegram rejects an empty inline keyboard; return None when no links are configured.
     return InlineKeyboardMarkup(rows) if rows else None
@@ -248,11 +249,11 @@ async def is_admin(message):
 
 async def command_allowed(message):
     if message.chat.type.value not in ("group", "supergroup"):
-        await message.reply_text("⚠️ Ye command group mein use karein.")
+        await reply_styled(message, "⚠️ Ye command group mein use karein.")
         return False
 
     if not await is_admin(message):
-        await message.reply_text(
+        await reply_styled(message, 
             "❌ Sirf group admins ye command use kar sakte hain."
         )
         return False
@@ -367,10 +368,10 @@ async def help_callback(_, query):
             return await query.answer("Unknown category.", show_alert=True)
         title, entries = HELP_CATEGORIES[category]
         rows = [
-            [InlineKeyboardButton(label, callback_data=f"icchelp:cmd:{category}:{i}")]
+            [styled_button(label, callback_data=f"icchelp:cmd:{category}:{i}")]
             for i, (label, _) in enumerate(entries)
         ]
-        rows.append([InlineKeyboardButton("⬅️ BACK TO CATEGORIES", callback_data="icchelp:home")])
+        rows.append([styled_button("⬅️ BACK TO CATEGORIES", callback_data="icchelp:home")])
         await query.message.edit_caption(
             caption=f"<b>{title}</b>\n\nSelect a command for full help.",
             parse_mode=ParseMode.HTML,
@@ -386,8 +387,8 @@ async def help_callback(_, query):
             caption=f"<b>{label}</b>\n\n{description}",
             parse_mode=ParseMode.HTML,
             reply_markup=InlineKeyboardMarkup([
-                [InlineKeyboardButton("⬅️ BACK TO COMMANDS", callback_data=f"icchelp:cat:{category}")],
-                [InlineKeyboardButton("🏠 HELP CATEGORIES", callback_data="icchelp:home")],
+                [styled_button("⬅️ BACK TO COMMANDS", callback_data=f"icchelp:cat:{category}")],
+                [styled_button("🏠 HELP CATEGORIES", callback_data="icchelp:home")],
             ]),
         )
     await query.answer()
@@ -407,7 +408,7 @@ async def permission_callback(_, query):
     await query.message.edit_caption(
         caption=text,
         parse_mode=ParseMode.HTML,
-        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ BACK TO HELP", callback_data="icchelp:home")]]),
+        reply_markup=InlineKeyboardMarkup([[styled_button("⬅️ BACK TO HELP", callback_data="icchelp:home")]]),
     )
     await query.answer()
 
@@ -426,11 +427,11 @@ async def owner_handler(_, message):
     image_path = Path("assets") / "owner_image.jpg.png"
     if image_path.is_file():
         try:
-            await message.reply_photo(str(image_path), caption=text, parse_mode=ParseMode.HTML, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("👤 OWNER PROFILE", url=owner_url)]]) if owner_url else None)
+            await message.reply_photo(str(image_path), caption=text, parse_mode=ParseMode.HTML, reply_markup=InlineKeyboardMarkup([[styled_button("👤 OWNER PROFILE", url=owner_url)]]) if owner_url else None)
             return
         except (OSError, RPCError):
             pass
-    await message.reply_text(text, parse_mode=ParseMode.HTML, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("👤 OWNER PROFILE", url=owner_url)]]) if owner_url else None, disable_web_page_preview=True)
+    await reply_styled(message, text, parse_mode=ParseMode.HTML, reply_markup=InlineKeyboardMarkup([[styled_button("👤 OWNER PROFILE", url=owner_url)]]) if owner_url else None, disable_web_page_preview=True)
 
 
 @app.on_message(filters.command([
@@ -446,18 +447,18 @@ async def moderation_handler(_, message):
     target = await get_target(message)
 
     if not target:
-        await message.reply_text(
+        await reply_styled(message, 
             "⚠️ User ke message par reply karein ya @username dein.\n"
             "Example: `/ban @username spam`"
         )
         return
 
     if target.is_bot:
-        await message.reply_text("❌ Bot accounts ko moderate nahi kar sakte.")
+        await reply_styled(message, "❌ Bot accounts ko moderate nahi kar sakte.")
         return
 
     if message.from_user and target.id == message.from_user.id:
-        await message.reply_text("❌ Aap khud par ye action nahi kar sakte.")
+        await reply_styled(message, "❌ Aap khud par ye action nahi kar sakte.")
         return
 
     reason = await reason_from_message(message)
@@ -509,17 +510,17 @@ async def moderation_handler(_, message):
                 "Current group mein /unmute bhi chalayein."
             )
 
-        await message.reply_text(
+        await reply_styled(message, 
             f"{result}\n\n📝 Reason: {reason}"
         )
 
     except (ChatAdminRequired, UserAdminInvalid):
-        await message.reply_text(
+        await reply_styled(message, 
             "❌ Bot ko admin banayein aur Ban Users / Restrict Members "
             "permissions dein."
         )
     except RPCError as error:
-        await message.reply_text(
+        await reply_styled(message, 
             f"❌ Telegram error: {error.__class__.__name__}"
         )
 
@@ -558,13 +559,13 @@ async def check_new_members(_, message):
 @app.on_message(filters.command("id"))
 async def id_handler(_, message):
     if message.reply_to_message and message.reply_to_message.from_user:
-        await message.reply_text(
+        await reply_styled(message, 
             f"User ID: `{message.reply_to_message.from_user.id}`\n"
             f"Chat ID: `{message.chat.id}`"
         )
     else:
         user_id = message.from_user.id if message.from_user else "unknown"
-        await message.reply_text(
+        await reply_styled(message, 
             f"Your ID: `{user_id}`\nChat ID: `{message.chat.id}`"
         )
 
