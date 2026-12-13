@@ -18,6 +18,8 @@ DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 ENCRYPTION_KEY = os.getenv("CLONE_ENCRYPTION_KEY", "").strip()
 RUNNING = {}
 TOKEN_RE = re.compile(r"^\d{5,}:[A-Za-z0-9_-]{25,}$")
+MAX_TOTAL_CLONES = max(1, int(os.getenv("MAX_TOTAL_CLONES", "10")))
+MAX_USER_CLONES = 3
 
 
 def _db():
@@ -160,8 +162,11 @@ def register_clone_handlers(app: Client, api_id: int, api_hash: str):
             if existing:
                 return await status.edit_text("This bot is already registered in the clone manager.")
             count = conn.execute("SELECT COUNT(*) FROM clones WHERE owner_id=?", (message.from_user.id,)).fetchone()[0]
-            if count >= 3:
-                return await status.edit_text("You can register up to 3 personal bots.")
+            total = conn.execute("SELECT COUNT(*) FROM clones").fetchone()[0]
+            if count >= MAX_USER_CLONES:
+                return await status.edit_text(f"You can register up to {MAX_USER_CLONES} personal bots.")
+            if total >= MAX_TOTAL_CLONES:
+                return await status.edit_text(f"The service currently supports {MAX_TOTAL_CLONES} active personal bots. Ask the bot owner to raise MAX_TOTAL_CLONES in Railway.")
             encrypted = _cipher().encrypt(token.encode())
             conn.execute(
                 "INSERT INTO clones (bot_id, owner_id, username, encrypted_token) VALUES (?, ?, ?, ?)",
