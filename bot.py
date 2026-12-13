@@ -12,6 +12,7 @@ import re
 import json
 from urllib.parse import urlsplit
 from pathlib import Path
+from datetime import datetime, timezone
 
 from pyrogram import Client, filters
 from pyrogram.types import InlineKeyboardMarkup, ChatPermissions
@@ -35,6 +36,7 @@ CHANNEL_URL = os.getenv("CHANNEL_URL", "https://t.me/yourchannel")
 BOT_USERNAME = os.getenv("BOT_USERNAME", "").lstrip("@")
 
 DATA_FILE = Path("moderation_data.json")
+WARN_DATA_FILE = Path("warn_data.json")
 
 if not all([API_ID, API_HASH, BOT_TOKEN, OWNER_ID]):
     raise RuntimeError(
@@ -509,6 +511,109 @@ async def permission_callback(_, query):
         ]),
     )
     await query.answer()
+
+
+
+
+def _load_warn_data():
+    try:
+        value = json.loads(WARN_DATA_FILE.read_text(encoding="utf-8"))
+        return value if isinstance(value, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+WARN_DATA = _load_warn_data()
+
+
+def _save_warn_data():
+    temp = WARN_DATA_FILE.with_suffix(".tmp")
+    temp.write_text(json.dumps(WARN_DATA, indent=2), encoding="utf-8")
+    temp.replace(WARN_DATA_FILE)
+
+
+def _warn_settings(chat_id):
+    group = WARN_DATA.setdefault(str(chat_id), {"limit": 3, "duration": 604800, "users": {}})
+    group.setdefault("limit", 3)
+    group.setdefault("duration", 604800)
+    group.setdefault("users", {})
+    return group
+
+
+def _active_warns(group, user_id):
+    now = datetime.now(timezone.utc).timestamp()
+    cutoff = now - int(group["duration"])
+    values = [float(x) for x in group["users"].get(str(user_id), []) if float(x) >= cutoff]
+    group["users"][str(user_id)] = values
+    return values
+
+
+def _parse_duration(value):
+    match = re.fullmatch(r"([1-9]\d*)([smhdw])", value.lower())
+    if not match:
+        return None
+    amount = int(match.group(1))
+    scale = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800}[match.group(2)]
+    seconds = amount * scale
+    return seconds if 60 <= seconds <= 31536000 else None
+
+
+@app.on_message(filters.command(["warn", "unwarn", "warns", "setwarnlimit", "setwarnduration"]))
+async def warning_handler(_, message):
+    if not await command_allowed(message):
+        return
+    command = message.command[0].lower()
+    group = _warn_settings(message.chat.id)
+
+    if command == "setwarnlimit":
+        if len(message.command) < 2 or not message.command[1].isdigit():
+            return await reply_styled(message, "Usage: /setwarnlimit 3 (choose 1–20)")
+        limit = int(message.command[1])
+        if not 1 <= limit <= 20:
+            return await reply_styled(message, "Warn limit must be between 1 and 20.")
+        group["limit"] = limit
+        _save_warn_data()
+        return await reply_styled(message, f"Warn limit updated: {limit}")
+
+    if command == "setwarnduration":
+        duration = _parse_duration(message.command[1]) if len(message.command) > 1 else None
+        if not duration:
+            return await reply_styled(message, "Usage: /setwarnduration 7d (examples: 30m, 12h, 7d, 2w)")
+        group["duration"] = duration
+        _save_warn_data()
+        return await reply_styled(message, f"Warn expiry duration updated to {message.command[1]}.")
+
+    target = await get_target(message)
+    if not target:
+        return await reply_styled(message, "Reply to a user's message or use /warn @username.")
+    if target.is_bot or (message.from_user and target.id == message.from_user.id):
+        return await reply_styled(message, "That user cannot be warned.")
+
+    values = _active_warns(group, target.id)
+    if command == "warns":
+        _save_warn_data()
+        return await reply_styled(message, f"{target.mention}: {len(values)}/{group['limit']} active warnings.")
+
+    if command == "unwarn":
+        if values:
+            values.pop()
+        group["users"][str(target.id)] = values
+        _save_warn_data()
+        return await reply_styled(message, f"Removed one warning from {target.mention}. Current: {len(values)}/{group['limit']}.")
+
+    values.append(datetime.now(timezone.utc).timestamp())
+    group["users"][str(target.id)] = values
+    _save_warn_data()
+    if len(values) >= int(group["limit"]):
+        try:
+            await app.ban_chat_member(message.chat.id, target.id)
+            group["users"].pop(str(target.id), None)
+            _save_warn_data()
+            return await reply_styled(message, f"🚫 {target.mention} reached the warning limit ({group['limit']}) and was banned.")
+        except RPCError as error:
+            return await reply_styled(message, f"Could not apply the warn-limit action: {error.__class__.__name__}. Check the bot's Ban Users permission.")
+    await reply_styled(message, f"⚠️ {target.mention} warned: {len(values)}/{group['limit']}. Warnings expire after {int(group['duration']) // 86400} day(s).")
+
 
 
 @app.on_message(filters.command("owner"))
