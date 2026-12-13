@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import os
 import re
 import time
 from datetime import datetime, timedelta, timezone
@@ -15,8 +16,11 @@ from pyrogram.errors import RPCError
 from ui import styled_button, reply_styled, stylize_text
 
 LOGGER = logging.getLogger(__name__)
-STORE = Path("group_settings.json")
-WELCOME_STORE = Path("welcome_settings.json")
+DATA_DIR = Path(os.getenv("BOT_DATA_DIR", "."))
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+INSTANCE_ID = re.sub(r"[^A-Za-z0-9_-]", "_", os.getenv("BOT_INSTANCE_ID", "main"))
+STORE = DATA_DIR / f"group_settings_{INSTANCE_ID}.json"
+WELCOME_STORE = DATA_DIR / f"welcome_settings_{INSTANCE_ID}.json"
 _CACHE = {}
 _FLOOD = defaultdict(deque)
 _REPEAT = defaultdict(lambda: deque())
