@@ -58,6 +58,7 @@ def reset_warn(chat_id: int, user_id: int):
         if not WARNS[chat_key]:
             del WARNS[chat_key]
         save_json(WARN_DATA_FILE, WARNS)
+        save_state("bio_warns", WARNS)
 
 def is_already_notified(chat_id: int, user_id: int) -> bool:
     return str(user_id) in NOTIFIED.get(str(chat_id), [])
