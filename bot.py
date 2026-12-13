@@ -90,16 +90,33 @@ def _valid_button_url(value):
         return None
 
 
-async def reply_with_safe_buttons(message, text, chat_id=None):
-    """Send /start or /help even if a configured URL button is rejected."""
+async def reply_with_safe_buttons(message, text, chat_id=None, image_name=None):
+    """Send a branded image panel; gracefully fall back if image/buttons are unavailable."""
+    markup = buttons(chat_id)
+    image_path = Path("assets") / image_name if image_name else None
+
+    if image_path and image_path.is_file():
+        try:
+            return await message.reply_photo(
+                photo=str(image_path),
+                caption=text,
+                reply_markup=markup,
+            )
+        except ButtonUrlInvalid:
+            return await message.reply_photo(
+                photo=str(image_path),
+                caption=text,
+            )
+        except (OSError, RPCError):
+            pass
+
     try:
         return await message.reply_text(
             text,
-            reply_markup=buttons(chat_id),
+            reply_markup=markup,
             disable_web_page_preview=True,
         )
     except ButtonUrlInvalid:
-        # Retry without inline URL buttons; keep the command fully usable.
         return await message.reply_text(
             text,
             disable_web_page_preview=True,
@@ -248,7 +265,7 @@ async def start_handler(_, message):
         "Commands: `/ban`, `/unban`, `/mute`, `/unmute`, "
         "`/gban`, `/ungban`, `/gmute`, `/ungmute`"
     )
-    await reply_with_safe_buttons(message, text, message.chat.id)
+    await reply_with_safe_buttons(message, text, message.chat.id, "start_image.jpg")
 
 
 @app.on_message(filters.command(["help", "commands"]))
@@ -270,7 +287,28 @@ async def help_handler(_, message):
         "`/scanbio` - Group ke members scan karke bio link walo ko 1 baar notify kare\\n"
         "`/resetbiowarn` - Kisi user ke bio warns reset kare (reply karke)"
     )
-    await reply_with_safe_buttons(message, text)
+    await reply_with_safe_buttons(message, text, image_name="help_image.jpg")
+
+
+@app.on_message(filters.command("owner"))
+async def owner_handler(_, message):
+    owner_name = os.getenv("OWNER_NAME", "GOVIND BOTS")
+    owner_url = _valid_button_url(OWNER_URL)
+    owner_line = f'<a href="{owner_url}">{owner_name}</a>' if owner_url else owner_name
+    text = (
+        "👑 <b>TEAM ICC | GOVIND BOTS ICC OWNER</b>\\n\\n"
+        f"👤 <b>Owner:</b> {owner_line}\\n"
+        f"🆔 <b>Owner ID:</b> <code>{OWNER_ID}</code>\\n"
+        "💙 <b>Powered by GOVIND BOTS</b>"
+    )
+    image_path = Path("assets") / "owner_image.jpg"
+    if image_path.is_file():
+        try:
+            await message.reply_photo(str(image_path), caption=text, parse_mode="html")
+            return
+        except (OSError, RPCError):
+            pass
+    await message.reply_text(text, parse_mode="html", disable_web_page_preview=True)
 
 
 @app.on_message(filters.command([
