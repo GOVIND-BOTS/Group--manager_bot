@@ -202,6 +202,9 @@ def _main_keyboard(chat_id):
             row.append(styled_button(label, callback_data=f"gm:cat:{key}:{chat_id}"))
         rows.append(row)
     rows.append([
+        styled_button("⚠ WARN LIMIT & DURATION", callback_data=f"gm:warnhelp:{chat_id}"),
+    ])
+    rows.append([
         styled_button("🖼 Welcome Customize", callback_data=f"gm:welcomehelp:{chat_id}"),
         styled_button("🔄 Refresh", callback_data=f"gm:home:{chat_id}"),
         styled_button("✖ Close", callback_data=f"gm:close:{chat_id}"),
@@ -264,6 +267,19 @@ def register_settings_handlers(app):
                 else:
                     tip = _welcome_tip(tip_action)
                 await query.message.edit_text(stylize_text(tip), reply_markup=_welcome_config_keyboard(chat_id))
+                return await query.answer()
+            if action == "warnhelp":
+                tip = (
+                    "⚠️ WARNING SETTINGS\n\n"
+                    "Set how many warnings trigger a ban:\n/setwarnlimit 3\n\n"
+                    "Set how long warnings remain active:\n/setwarnduration 7d\n\n"
+                    "Examples: 30m, 12h, 7d, 2w.\n"
+                    "Use /warn (reply to a member), /warns and /unwarn.\n"
+                    "Warnings reaching the configured limit trigger a ban."
+                )
+                await query.message.edit_text(stylize_text(tip), reply_markup=InlineKeyboardMarkup([
+                    [styled_button("⬅ BACK TO SETTINGS", callback_data=f"gm:home:{chat_id}")]
+                ]))
                 return await query.answer()
             if action == "close":
                 await query.message.delete()
