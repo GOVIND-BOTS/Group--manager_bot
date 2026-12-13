@@ -21,6 +21,7 @@ Set these in your hosting provider. Do not commit real credentials.
 - API_HASH
 - BOT_TOKEN
 - OWNER_ID
+- CLONE_ENCRYPTION_KEY (needed only for personal bot clones)
 
 Optional: OWNER_URL, GROUP_URL, CHANNEL_URL, BOT_USERNAME. See .env.example. Credentials are not hardcoded in source.
 
@@ -31,7 +32,16 @@ Optional: OWNER_URL, GROUP_URL, CHANNEL_URL, BOT_USERNAME. See .env.example. Cre
 4. Set the required environment variables.
 5. Start with python bot.py.
 
-## Personal bot clones\n1. Generate a Fernet key: `python -c \"from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())\"`.\n2. Set `CLONE_ENCRYPTION_KEY` in Railway. Keep it private and do not rotate it unless you re-encrypt the stored clone tokens.\n3. Mount a Railway Volume at `/app/data`, then set `BOT_DATA_DIR=/app/data` and `CLONE_DB_PATH=/app/data/clones.sqlite3`.\n4. Users send `/clone` in private, create a bot with @BotFather, then send `/addclone TOKEN`. The token message is deleted after receipt and the token is stored encrypted. Each user can register up to three bots.\n5. Use `/myclones` and `/stopclone BOT_ID` to manage personal bots.\n\nThe clone manager starts child bot processes inside the same Railway service. The persistent volume is required to retain encrypted tokens and each bot's settings across redeploys.\n\n## Group settings
+## Personal bot clones
+1. Generate a Fernet key: `python -c \"from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())\"`.
+2. Set `CLONE_ENCRYPTION_KEY` in Railway. Keep it private and do not rotate it unless you re-encrypt the stored clone tokens.
+3. Mount a Railway Volume at `/app/data`, then set `BOT_DATA_DIR=/app/data` and `CLONE_DB_PATH=/app/data/clones.sqlite3`.
+4. Users send `/clone` in private, create a bot with @BotFather, then send `/addclone TOKEN`. The token message is deleted after receipt and the token is stored encrypted. Each user can register up to three bots.
+5. Use `/myclones` and `/stopclone BOT_ID` to manage personal bots.
+
+The clone manager starts child bot processes inside the same Railway service. The persistent volume is required to retain encrypted tokens and each bot's settings across redeploys.
+
+## Group settings
 Promote the bot to administrator, then send /settings in the group. Select a category and tap a setting to switch it ON or OFF. The bot checks that the person pressing a settings button is a group administrator.
 
 Settings are stored per group in group_settings.json; global moderation lists are stored in moderation_data.json. These are local JSON files. On hosts with ephemeral filesystems, use a persistent disk or move storage to a database before relying on settings across redeployments.
