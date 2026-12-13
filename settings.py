@@ -113,6 +113,7 @@ def _welcome_config(chat_id):
         "photo": None,
         "button_text": None,
         "button_url": None,
+        "buttons": [],
     })
 
 
@@ -151,6 +152,28 @@ def _welcome_panel(chat_id):
         "• /clearwelcomebutton\n\n"
         "Variables: {mention}, {name}, {chat}"
     )
+
+
+
+
+def _welcome_config_keyboard(chat_id):
+    return InlineKeyboardMarkup([
+        [styled_button("✏️ SET WELCOME MESSAGE", callback_data=f"gm:welcometip:message:{chat_id}")],
+        [styled_button("🖼 SET WELCOME IMAGE", callback_data=f"gm:welcometip:image:{chat_id}")],
+        [styled_button("➕ ADD WELCOME BUTTON", callback_data=f"gm:welcometip:button:{chat_id}")],
+        [styled_button("🧹 CLEAR WELCOME IMAGE", callback_data=f"gm:welcometip:clearimage:{chat_id}", style="danger")],
+        [styled_button("⬅ BACK TO SETTINGS", callback_data=f"gm:home:{chat_id}")],
+    ])
+
+
+def _welcome_tip(action):
+    tips = {
+        "message": "✏️ Set your welcome message with:\n/setwelcome Welcome {mention} to {chat}!\n\nVariables: {mention}, {name}, {chat}.",
+        "image": "🖼 Send a photo in this group, reply to that photo with /setwelcomeimage. Use /clearwelcomeimage to remove it.",
+        "button": "➕ Add a URL button with:\n/addwelcomebutton Rules | https://example.com\n\nYou can add up to 6 buttons. Use /clearwelcomebutton to remove them all.",
+        "clearimage": "To remove the saved welcome image, send /clearwelcomeimage in this group.",
+    }
+    return tips.get(action, "Use /welcome to open the customization guide.")
 
 
 def enabled(chat_id, key):
@@ -227,9 +250,11 @@ def register_settings_handlers(app):
                 return await query.answer("Only group admins can change settings.", show_alert=True)
 
             if action == "welcomehelp":
-                await query.message.edit_text(stylize_text(_welcome_panel(chat_id)), reply_markup=InlineKeyboardMarkup([
-                    [styled_button("⬅ Back to Settings", callback_data=f"gm:home:{chat_id}")]
-                ]))
+                await query.message.edit_text(stylize_text(_welcome_panel(chat_id)), reply_markup=_welcome_config_keyboard(chat_id))
+                return await query.answer()
+            if action == "welcometip":
+                tip = _welcome_tip(parts[2] if len(parts) > 2 else "")
+                await query.message.edit_text(stylize_text(tip), reply_markup=_welcome_config_keyboard(chat_id))
                 return await query.answer()
             if action == "close":
                 await query.message.delete()
@@ -262,10 +287,7 @@ def register_settings_handlers(app):
     async def welcome_config_command(client, message):
         if not message.from_user or not await _is_admin(client, message.chat.id, message.from_user.id):
             return await reply_styled(message, "Only group admins can configure welcome messages.")
-        await reply_styled(message, _welcome_panel(message.chat.id), parse_mode="html",
-            reply_markup=InlineKeyboardMarkup([
-                [styled_button("⚙️ Group Settings", callback_data=f"gm:home:{message.chat.id}")]
-            ]))
+        await reply_styled(message, _welcome_panel(message.chat.id), parse_mode="html", reply_markup=_welcome_config_keyboard(message.chat.id))
 
     @app.on_message(filters.command("setwelcome") & filters.group)
     async def set_welcome_text(client, message):
