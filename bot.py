@@ -159,24 +159,36 @@ def help_main_keyboard():
     return InlineKeyboardMarkup(rows)
 
 
-def start_keyboard(chat_id):
+def start_keyboard(chat_id, bot_username=None):
     rows = [
-        [styled_button("📚 HELP & COMMANDS", callback_data="icchelp:home")],
-        [styled_button("🔐 REQUIRED PERMISSIONS", callback_data="iccperm:show")],
+        [styled_button("📚 HELP & COMMANDS", callback_data="icchelp:home", style="primary")],
+        [styled_button("🔐 REQUIRED PERMISSIONS", callback_data="iccperm:show", style="success")],
+        [styled_button("📌 HOW TO PROMOTE ME", callback_data="iccpromote:show", style="primary")],
+        [styled_button("👑 GOVIND BOTS ICC OWNER", callback_data="iccowner:show", style="success")],
     ]
-    owner_url = _valid_button_url(OWNER_URL)
-    add_url = _valid_button_url(f"https://t.me/{BOT_USERNAME}?startgroup=true") if BOT_USERNAME else None
-    if owner_url:
-        rows.append([styled_button("👑 GOVIND BOTS ICC OWNER", url=owner_url)])
-    if add_url:
-        rows.append([styled_button("➕ ADD TO YOUR GROUP", url=add_url)])
+    username = (bot_username or BOT_USERNAME or "").lstrip("@")
+    if username:
+        rows.append([styled_button("➕ ADD TO YOUR GROUP", url=f"https://t.me/{username}?startgroup=true", style="success")])
     return InlineKeyboardMarkup(rows)
+
+
+def callback_only_keyboard(markup):
+    """Keep working callback buttons if Telegram rejects an external URL button."""
+    if not markup:
+        return None
+    rows = []
+    for row in markup.inline_keyboard:
+        safe_row = [button for button in row if button.callback_data]
+        if safe_row:
+            rows.append(safe_row)
+    return InlineKeyboardMarkup(rows) if rows else None
 
 
 async def reply_with_safe_buttons(message, text, chat_id=None, image_name=None, markup_override=None, parse_mode=None):
     """Send a branded image panel; gracefully fall back if image/buttons are unavailable."""
     text = stylize_text(text)
     markup = markup_override if markup_override is not None else buttons(chat_id)
+    safe_markup = callback_only_keyboard(markup)
     image_path = Path("assets") / image_name if image_name else None
 
     if image_path and image_path.is_file():
@@ -189,9 +201,8 @@ async def reply_with_safe_buttons(message, text, chat_id=None, image_name=None, 
             )
         except ButtonUrlInvalid:
             return await message.reply_photo(
-                photo=str(image_path),
-                caption=text,
-                parse_mode=parse_mode,
+                photo=str(image_path), caption=text, parse_mode=parse_mode,
+                reply_markup=safe_markup,
             )
         except (OSError, RPCError):
             pass
@@ -204,11 +215,8 @@ async def reply_with_safe_buttons(message, text, chat_id=None, image_name=None, 
             parse_mode=parse_mode,
         )
     except ButtonUrlInvalid:
-        return await reply_styled(message, 
-            text,
-            disable_web_page_preview=True,
-            parse_mode=parse_mode,
-        )
+        return await reply_styled(message, text, reply_markup=safe_markup,
+            disable_web_page_preview=True, parse_mode=parse_mode)
 
 
 def buttons(chat_id=None):
@@ -353,7 +361,8 @@ async def start_handler(_, message):
         "Commands: <code>/ban</code>, <code>/unban</code>, <code>/mute</code>, <code>/unmute</code>, "
         "<code>/gban</code>, <code>/ungban</code>, <code>/gmute</code>, <code>/ungmute</code>"
     )
-    await reply_with_safe_buttons(message, text, message.chat.id, "start_image.jpg.png", start_keyboard(message.chat.id), ParseMode.HTML)
+    me = await app.get_me()
+    await reply_with_safe_buttons(message, text, message.chat.id, "start_image.jpg.png", start_keyboard(message.chat.id, me.username), ParseMode.HTML)
 
 
 @app.on_message(filters.command(["help", "commands"]))
@@ -407,6 +416,69 @@ async def help_callback(_, query):
     await query.answer()
 
 
+@app.on_callback_query(filters.regex(r"^iccpromote:"))
+async def promote_guide_callback(_, query):
+    text = (
+        "<b>📌 HOW TO PROMOTE TEAM ICC MANAGER BOT</b>\\n\\n"
+        "1. Open your Telegram group.\\n"
+        "2. Tap the group name → Edit → Administrators.\\n"
+        "3. Choose Add Administrator and select this bot.\\n"
+        "4. Enable the permissions shown in the Required Permissions panel.\\n"
+        "5. Save changes, then send /settings in the group.\\n\\n"
+        "Only the group owner or an admin allowed to add administrators can promote the bot."
+    )
+    await query.message.edit_caption(caption=text, parse_mode=ParseMode.HTML,
+        reply_markup=InlineKeyboardMarkup([
+            [styled_button("🔐 REQUIRED PERMISSIONS", callback_data="iccperm:show", style="success")],
+            [styled_button("⚙️ SETTINGS GUIDE", callback_data="icchelp:guide", style="primary")],
+            [styled_button("⬅️ BACK TO START", callback_data="iccstart:home", style="primary")],
+        ]))
+    await query.answer()
+
+
+@app.on_callback_query(filters.regex(r"^iccowner:"))
+async def owner_panel_callback(_, query):
+    text = (
+        "<b>👑 GOVIND BOTS ICC OWNER</b>\\n\\n"
+        "Team ICC Manager Bot\\n"
+        "Powered by GOVIND BOTS.\\n\\n"
+        f"Owner ID: <code>{OWNER_ID}</code>"
+    )
+    await query.message.edit_caption(caption=text, parse_mode=ParseMode.HTML,
+        reply_markup=InlineKeyboardMarkup([
+            [styled_button("⬅️ BACK TO START", callback_data="iccstart:home", style="primary")]
+        ]))
+    await query.answer()
+
+
+@app.on_callback_query(filters.regex(r"^iccstart:home$"))
+async def start_home_callback(_, query):
+    await query.message.edit_caption(
+        caption=stylize_text("🍃 TEAM ICC MANAGER BOT\\nYour all-in-one group management assistant."),
+        reply_markup=start_keyboard(query.message.chat.id, (await app.get_me()).username),
+    )
+    await query.answer()
+
+
+@app.on_callback_query(filters.regex(r"^icchelp:guide$"))
+async def help_guide_callback(_, query):
+    text = (
+        "<b>⚙️ GROUP SETTINGS — QUICK GUIDE</b>\\n\\n"
+        "1. Add this bot to your group.\\n"
+        "2. Promote it as administrator and grant the required permissions.\\n"
+        "3. Send /settings in the group.\\n"
+        "4. Choose a category, then tap a setting to switch it ON or OFF.\\n"
+        "5. Test each protection with a non-admin account.\\n\\n"
+        "Settings are saved separately for each group."
+    )
+    await query.message.edit_caption(caption=text, parse_mode=ParseMode.HTML,
+        reply_markup=InlineKeyboardMarkup([
+            [styled_button("🔐 REQUIRED PERMISSIONS", callback_data="iccperm:show", style="success")],
+            [styled_button("⬅️ BACK TO START", callback_data="iccstart:home", style="primary")],
+        ]))
+    await query.answer()
+
+
 @app.on_callback_query(filters.regex(r"^iccperm:"))
 async def permission_callback(_, query):
     text = (
@@ -419,9 +491,11 @@ async def permission_callback(_, query):
         "For link/anti-spam scanning, disable Group Privacy via @BotFather."
     )
     await query.message.edit_caption(
-        caption=stylize_text(text),
-        parse_mode=ParseMode.HTML,
-        reply_markup=InlineKeyboardMarkup([[styled_button("⬅️ BACK TO HELP", callback_data="icchelp:home")]]),
+        caption=stylize_text(text), parse_mode=ParseMode.HTML,
+        reply_markup=InlineKeyboardMarkup([
+            [styled_button("📌 HOW TO PROMOTE ME", callback_data="iccpromote:show", style="primary")],
+            [styled_button("⬅️ BACK TO START", callback_data="iccstart:home", style="success")],
+        ]),
     )
     await query.answer()
 
@@ -567,6 +641,34 @@ async def check_new_members(_, message):
                 await app.ban_chat_member(message.chat.id, user.id)
         except RPCError:
             pass
+
+
+
+@app.on_message(filters.new_chat_members, group=3)
+async def bot_added_setup_guide(_, message):
+    me = await app.get_me()
+    if not any(member.id == me.id for member in message.new_chat_members):
+        return
+    text = (
+        "<b>👋 THANK YOU FOR ADDING TEAM ICC MANAGER BOT!</b>\\n\\n"
+        "To activate group management, promote me as an administrator.\\n\\n"
+        "<b>Required permissions:</b>\\n"
+        "• Delete Messages — spam, links and cleanup\\n"
+        "• Ban Users — ban/unban and member protection\\n"
+        "• Restrict Members — mute and anti-flood\\n"
+        "• Invite Users — only if you need invite-management features\\n\\n"
+        "<b>After promotion:</b> send /settings and open each category to configure your group.\\n"
+        "Use /help for the command guide. Settings are saved per group."
+    )
+    try:
+        await message.reply_text(text, parse_mode=ParseMode.HTML,
+            reply_markup=InlineKeyboardMarkup([
+                [styled_button("🔐 REQUIRED PERMISSIONS", callback_data="iccperm:show", style="success")],
+                [styled_button("⚙️ HOW TO USE SETTINGS", callback_data="icchelp:guide", style="primary")],
+                [styled_button("📚 COMMAND HELP", callback_data="icchelp:home", style="primary")],
+            ]))
+    except RPCError:
+        pass
 
 
 @app.on_message(filters.command("id"))
