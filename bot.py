@@ -25,7 +25,7 @@ from settings import register_settings_handlers
 API_ID = int(os.getenv("API_ID", "0"))
 API_HASH = os.getenv("API_HASH", "")
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
-OWNER_ID = int(os.getenv("OWNER_ID", "8250224070"))
+OWNER_ID = int(os.getenv("OWNER_ID", "0"))
 
 OWNER_URL = os.getenv("OWNER_URL", "https://t.me/govind_official_mp13")
 GROUP_URL = os.getenv("GROUP_URL", "https://t.me/yourgroup")
@@ -71,13 +71,13 @@ def save_data():
     )
 
 
-def buttons():
+def buttons(chat_id=None):
     add_url = (
         f"https://t.me/{BOT_USERNAME}?startgroup=true"
         if BOT_USERNAME else "https://t.me/"
     )
 
-    return InlineKeyboardMarkup([
+    rows = [
         [
             InlineKeyboardButton("👤 Owner", url=OWNER_URL),
             InlineKeyboardButton("➕ Add Me To Your Group", url=add_url)
@@ -86,7 +86,10 @@ def buttons():
             InlineKeyboardButton("📢 Group / Channel", url=GROUP_URL),
             InlineKeyboardButton("📡 Updates Channel", url=CHANNEL_URL)
         ]
-    ])
+    ]
+    if chat_id and chat_id < 0:
+        rows.insert(0, [InlineKeyboardButton("⚙️ Group Settings", callback_data=f"gm:home:{chat_id}")])
+    return InlineKeyboardMarkup(rows)
 
 
 async def is_admin(message):
@@ -198,7 +201,7 @@ async def start_handler(_, message):
         "Mujhe apne group mein add karein aur admin rights dein.\n\n"
         "Commands: `/ban`, `/unban`, `/mute`, `/unmute`, "
         "`/gban`, `/ungban`, `/gmute`, `/ungmute`",
-        reply_markup=buttons(),
+        reply_markup=buttons(message.chat.id),
         disable_web_page_preview=True
     )
 
@@ -215,7 +218,8 @@ async def help_handler(_, message):
         "`/ungban` - Global ban list se remove karein\n"
         "`/gmute` - Global mute list mein add karein\n"
         "`/ungmute` - Global mute list se remove karein\n"
-        "`/id` - User aur chat ID dekhein\n\n"
+        "`/id` - User aur chat ID dekhein\n"
+        "`/settings` - Group Help-style interactive settings\n\n"
         "User ke message par reply karein ya @username dein.\n\n"
         "**Bio Link Protection:**\n"
         "`/scanbio` - Group ke members scan karke bio link walo ko 1 baar notify kare\n"
