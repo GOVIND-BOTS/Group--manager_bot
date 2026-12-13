@@ -6,6 +6,7 @@ from pyrogram.types import Message
 from pyrogram.enums import ChatMemberStatus
 from pyrogram.errors import RPCError, ChatAdminRequired, UserAdminInvalid, FloodWait
 from settings import enabled
+from ui import styled_button, reply_styled, stylize_text
 import asyncio
 
 # Data files
@@ -120,19 +121,19 @@ def register_bio_link_handlers(app: Client):
             if current_warns >= WARN_LIMIT:
                 await client.ban_chat_member(chat_id, user_id)
                 reset_warn(chat_id, user_id)
-                await message.reply_text(
+                await reply_styled(message, 
                     f"🚫 {user.mention} ko **ban** kar diya gaya.\n"
                     f"Kyunki unke bio mein group/channel link tha aur warn limit ({WARN_LIMIT}) cross ho gayi."
                 )
             else:
                 remaining = WARN_LIMIT - current_warns
-                await message.reply_text(
+                await reply_styled(message, 
                     f"⚠️ {user.mention} **Warning** [{current_warns}/{WARN_LIMIT}]\n\n"
                     f"Aapke bio mein Telegram group/channel ka link hai.\n"
                     f"Please bio se link hata do, warna {remaining} warning ke baad ban ho jaoge."
                 )
         except (ChatAdminRequired, UserAdminInvalid):
-            await message.reply_text(
+            await reply_styled(message, 
                 "❌ Bot ko admin banao aur **Ban Users** permission do."
             )
         except RPCError:
@@ -142,10 +143,10 @@ def register_bio_link_handlers(app: Client):
     @app.on_message(filters.command("scanbio") & filters.group)
     async def scan_bio_command(client: Client, message: Message):
         if not await is_user_admin(client, message.chat.id, message.from_user.id):
-            await message.reply_text("❌ Sirf admins use kar sakte hain.")
+            await reply_styled(message, "❌ Sirf admins use kar sakte hain.")
             return
 
-        status_msg = await message.reply_text("🔍 Members scan kar raha hoon... thoda time lagega.")
+        status_msg = await reply_styled(message, "🔍 Members scan kar raha hoon... thoda time lagega.")
 
         chat_id = message.chat.id
         notified_count = 0
@@ -189,10 +190,10 @@ def register_bio_link_handlers(app: Client):
                     await asyncio.sleep(1)
 
         except Exception as e:
-            await status_msg.edit_text(f"❌ Scan mein error aaya: {e}")
+            await status_msg.edit_text(stylize_text(f"❌ Scan mein error aaya: {e}")
             return
 
-        await status_msg.edit_text(
+        await status_msg.edit_text(stylize_text(
             f"✅ Scan complete!\n\n"
             f"• Checked: {checked} members\n"
             f"• Bio mein link wale (1st time notify): {notified_count}"
@@ -202,13 +203,13 @@ def register_bio_link_handlers(app: Client):
     @app.on_message(filters.command("resetbiowarn") & filters.group)
     async def reset_bio_warn_cmd(client: Client, message: Message):
         if not await is_user_admin(client, message.chat.id, message.from_user.id):
-            await message.reply_text("❌ Sirf admins use kar sakte hain.")
+            await reply_styled(message, "❌ Sirf admins use kar sakte hain.")
             return
 
         if not message.reply_to_message or not message.reply_to_message.from_user:
-            await message.reply_text("⚠️ Kisi user ke message pe reply karke `/resetbiowarn` bhejo.")
+            await reply_styled(message, "⚠️ Kisi user ke message pe reply karke `/resetbiowarn` bhejo.")
             return
 
         target = message.reply_to_message.from_user
         reset_warn(message.chat.id, target.id)
-        await message.reply_text(f"✅ {target.mention} ke bio-link warns reset kar diye.")
+        await reply_styled(message, f"✅ {target.mention} ke bio-link warns reset kar diye.")
