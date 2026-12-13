@@ -375,12 +375,23 @@ async def help_handler(_, message):
     )
 
 
+async def edit_panel(query, *, caption, parse_mode=None, reply_markup=None):
+    """Edit photo captions or ordinary text messages with the same callback UI."""
+    if query.message.photo or query.message.video or query.message.document or query.message.animation:
+        return await edit_panel(query,
+            caption=caption, parse_mode=parse_mode, reply_markup=reply_markup
+        )
+    return await query.message.edit_text(
+        text=caption, parse_mode=parse_mode, reply_markup=reply_markup
+    )
+
+
 @app.on_callback_query(filters.regex(r"^icchelp:"))
 async def help_callback(_, query):
     parts = query.data.split(":")
     action = parts[1]
     if action == "home":
-        await query.message.edit_caption(
+        await edit_panel(query,
             caption=stylize_text(HELP_HEADER),
             reply_markup=help_main_keyboard(),
         )
@@ -394,7 +405,7 @@ async def help_callback(_, query):
             for i, (label, _) in enumerate(entries)
         ]
         rows.append([styled_button("⬅️ BACK TO CATEGORIES", callback_data="icchelp:home")])
-        await query.message.edit_caption(
+        await edit_panel(query,
             caption=stylize_text(f"<b>{title}</b>\n\nSelect a command for full help."),
             parse_mode=ParseMode.HTML,
             reply_markup=InlineKeyboardMarkup(rows),
@@ -405,7 +416,7 @@ async def help_callback(_, query):
         if index < 0 or index >= len(entries):
             return await query.answer("Command not found.", show_alert=True)
         label, description = entries[index]
-        await query.message.edit_caption(
+        await edit_panel(query,
             caption=stylize_text(f"<b>{label}</b>\n\n{description}"),
             parse_mode=ParseMode.HTML,
             reply_markup=InlineKeyboardMarkup([
@@ -427,7 +438,7 @@ async def promote_guide_callback(_, query):
         "5. Save changes, then send /settings in the group.\\n\\n"
         "Only the group owner or an admin allowed to add administrators can promote the bot."
     )
-    await query.message.edit_caption(caption=text, parse_mode=ParseMode.HTML,
+    await edit_panel(query,caption=text, parse_mode=ParseMode.HTML,
         reply_markup=InlineKeyboardMarkup([
             [styled_button("🔐 REQUIRED PERMISSIONS", callback_data="iccperm:show", style="success")],
             [styled_button("⚙️ SETTINGS GUIDE", callback_data="icchelp:guide", style="primary")],
@@ -444,7 +455,7 @@ async def owner_panel_callback(_, query):
         "Powered by GOVIND BOTS.\\n\\n"
         f"Owner ID: <code>{OWNER_ID}</code>"
     )
-    await query.message.edit_caption(caption=text, parse_mode=ParseMode.HTML,
+    await edit_panel(query,caption=text, parse_mode=ParseMode.HTML,
         reply_markup=InlineKeyboardMarkup([
             [styled_button("⬅️ BACK TO START", callback_data="iccstart:home", style="primary")]
         ]))
@@ -453,7 +464,7 @@ async def owner_panel_callback(_, query):
 
 @app.on_callback_query(filters.regex(r"^iccstart:home$"))
 async def start_home_callback(_, query):
-    await query.message.edit_caption(
+    await edit_panel(query,
         caption=stylize_text("🍃 TEAM ICC MANAGER BOT\\nYour all-in-one group management assistant."),
         reply_markup=start_keyboard(query.message.chat.id, (await app.get_me()).username),
     )
@@ -471,7 +482,7 @@ async def help_guide_callback(_, query):
         "5. Test each protection with a non-admin account.\\n\\n"
         "Settings are saved separately for each group."
     )
-    await query.message.edit_caption(caption=text, parse_mode=ParseMode.HTML,
+    await edit_panel(query,caption=text, parse_mode=ParseMode.HTML,
         reply_markup=InlineKeyboardMarkup([
             [styled_button("🔐 REQUIRED PERMISSIONS", callback_data="iccperm:show", style="success")],
             [styled_button("⬅️ BACK TO START", callback_data="iccstart:home", style="primary")],
@@ -490,7 +501,7 @@ async def permission_callback(_, query):
         "• Invite Users — optional, only if you use invite management\n\n"
         "For link/anti-spam scanning, disable Group Privacy via @BotFather."
     )
-    await query.message.edit_caption(
+    await edit_panel(query,
         caption=stylize_text(text), parse_mode=ParseMode.HTML,
         reply_markup=InlineKeyboardMarkup([
             [styled_button("📌 HOW TO PROMOTE ME", callback_data="iccpromote:show", style="primary")],
