@@ -352,6 +352,66 @@ async def help_handler(_, message):
     )
 
 
+@app.on_callback_query(filters.regex(r"^icchelp:"))
+async def help_callback(_, query):
+    parts = query.data.split(":")
+    action = parts[1]
+    if action == "home":
+        await query.message.edit_caption(
+            caption=HELP_HEADER,
+            reply_markup=help_main_keyboard(),
+        )
+    elif action == "cat":
+        category = parts[2]
+        if category not in HELP_CATEGORIES:
+            return await query.answer("Unknown category.", show_alert=True)
+        title, entries = HELP_CATEGORIES[category]
+        rows = [
+            [InlineKeyboardButton(label, callback_data=f"icchelp:cmd:{category}:{i}")]
+            for i, (label, _) in enumerate(entries)
+        ]
+        rows.append([InlineKeyboardButton("⬅️ BACK TO CATEGORIES", callback_data="icchelp:home")])
+        await query.message.edit_caption(
+            caption=f"<b>{title}</b>\\n\\nSelect a command for full help.",
+            parse_mode=ParseMode.HTML,
+            reply_markup=InlineKeyboardMarkup(rows),
+        )
+    elif action == "cmd":
+        category, index = parts[2], int(parts[3])
+        entries = HELP_CATEGORIES.get(category, (None, []))[1]
+        if index < 0 or index >= len(entries):
+            return await query.answer("Command not found.", show_alert=True)
+        label, description = entries[index]
+        await query.message.edit_caption(
+            caption=f"<b>{label}</b>\\n\\n{description}",
+            parse_mode=ParseMode.HTML,
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton("⬅️ BACK TO COMMANDS", callback_data=f"icchelp:cat:{category}")],
+                [InlineKeyboardButton("🏠 HELP CATEGORIES", callback_data="icchelp:home")],
+            ]),
+        )
+    await query.answer()
+
+
+@app.on_callback_query(filters.regex(r"^iccperm:"))
+async def permission_callback(_, query):
+    text = (
+        "<b>🤖 BOT ADMIN PERMISSIONS</b>\\n\\n"
+        "Promote Team ICC Manager Bot to administrator and enable:\\n"
+        "• Delete Messages — anti-spam and cleanup\\n"
+        "• Ban Users — ban, unban and bio-link enforcement\\n"
+        "• Restrict Members — mute and anti-flood\\n"
+        "• Invite Users — optional, only if you use invite management\\n\\n"
+        "For link/anti-spam scanning, disable Group Privacy via @BotFather."
+    )
+    await query.message.edit_caption(
+        caption=text,
+        parse_mode=ParseMode.HTML,
+        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ BACK TO HELP", callback_data="icchelp:home")]]),
+    )
+    await query.answer()
+
+
 @app.on_message(filters.command("owner"))
 async def owner_handler(_, message):
     owner_name = os.getenv("OWNER_NAME", "GOVIND BOTS")
