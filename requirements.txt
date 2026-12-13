@@ -1,2 +1,2 @@
-Pyrogram==2.0.106
+pyrogrammod==2.4.1
 TgCrypto
