@@ -378,7 +378,7 @@ async def help_handler(_, message):
 async def edit_panel(query, *, caption, parse_mode=None, reply_markup=None):
     """Edit photo captions or ordinary text messages with the same callback UI."""
     if query.message.photo or query.message.video or query.message.document or query.message.animation:
-        return await edit_panel(query,
+        return await query.message.edit_caption(
             caption=caption, parse_mode=parse_mode, reply_markup=reply_markup
         )
     return await query.message.edit_text(
