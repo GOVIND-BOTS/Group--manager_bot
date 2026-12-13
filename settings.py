@@ -14,6 +14,7 @@ from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, ChatPermi
 from pyrogram.errors import RPCError
 
 from ui import styled_button, reply_styled, stylize_text
+from storage import load_state, save_state
 
 LOGGER = logging.getLogger(__name__)
 DATA_DIR = Path(os.getenv("BOT_DATA_DIR", "."))
@@ -82,12 +83,13 @@ def _load():
     except (OSError, json.JSONDecodeError):
         return {}
 
-_CACHE = _load()
+_CACHE = load_state("group_settings", _load())
 
 def _save():
     temp = STORE.with_suffix(".tmp")
     temp.write_text(json.dumps(_CACHE, ensure_ascii=False, indent=2), encoding="utf-8")
     temp.replace(STORE)
+    save_state("group_settings", _CACHE)
 
 
 def _load_welcome():
@@ -98,13 +100,14 @@ def _load_welcome():
         return {}
 
 
-_WELCOME = _load_welcome()
+_WELCOME = load_state("welcome_settings", _load_welcome())
 
 
 def _save_welcome():
     temp = WELCOME_STORE.with_suffix(".tmp")
     temp.write_text(json.dumps(_WELCOME, ensure_ascii=False, indent=2), encoding="utf-8")
     temp.replace(WELCOME_STORE)
+    save_state("welcome_settings", _WELCOME)
 
 
 def _welcome_config(chat_id):
