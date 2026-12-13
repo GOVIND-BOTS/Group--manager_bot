@@ -165,8 +165,9 @@ def start_keyboard(chat_id):
     return InlineKeyboardMarkup(rows)
 
 
-async def reply_with_safe_buttons(message, text, chat_id=None, image_name=None, markup_override=None):
+async def reply_with_safe_buttons(message, text, chat_id=None, image_name=None, markup_override=None, parse_mode=None):
     """Send a branded image panel; gracefully fall back if image/buttons are unavailable."""
+    text = stylize_text(text)
     markup = markup_override if markup_override is not None else buttons(chat_id)
     image_path = Path("assets") / image_name if image_name else None
 
@@ -175,12 +176,14 @@ async def reply_with_safe_buttons(message, text, chat_id=None, image_name=None, 
             return await message.reply_photo(
                 photo=str(image_path),
                 caption=text,
+                parse_mode=parse_mode,
                 reply_markup=markup,
             )
         except ButtonUrlInvalid:
             return await message.reply_photo(
                 photo=str(image_path),
                 caption=text,
+                parse_mode=parse_mode,
             )
         except (OSError, RPCError):
             pass
@@ -190,11 +193,13 @@ async def reply_with_safe_buttons(message, text, chat_id=None, image_name=None, 
             text,
             reply_markup=markup,
             disable_web_page_preview=True,
+            parse_mode=parse_mode,
         )
     except ButtonUrlInvalid:
         return await reply_styled(message, 
             text,
             disable_web_page_preview=True,
+            parse_mode=parse_mode,
         )
 
 
@@ -340,7 +345,7 @@ async def start_handler(_, message):
         "Commands: `/ban`, `/unban`, `/mute`, `/unmute`, "
         "`/gban`, `/ungban`, `/gmute`, `/ungmute`"
     )
-    await reply_with_safe_buttons(message, stylize_text(text), message.chat.id, "start_image.jpg.png", start_keyboard(message.chat.id))
+    await reply_with_safe_buttons(message, text, message.chat.id, "start_image.jpg.png", start_keyboard(message.chat.id), ParseMode.HTML)
 
 
 @app.on_message(filters.command(["help", "commands"]))
