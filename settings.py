@@ -256,7 +256,13 @@ def register_settings_handlers(app):
                 await query.message.edit_text(stylize_text(_welcome_panel(chat_id)), reply_markup=_welcome_config_keyboard(chat_id))
                 return await query.answer()
             if action == "welcometip":
-                tip = _welcome_tip(parts[2] if len(parts) > 2 else "")
+                tip_action = parts[2] if len(parts) > 2 else ""
+                if tip_action == "clearimage":
+                    _welcome_config(chat_id)["photo"] = None
+                    _save_welcome()
+                    tip = "Welcome image cleared."
+                else:
+                    tip = _welcome_tip(tip_action)
                 await query.message.edit_text(stylize_text(tip), reply_markup=_welcome_config_keyboard(chat_id))
                 return await query.answer()
             if action == "close":
