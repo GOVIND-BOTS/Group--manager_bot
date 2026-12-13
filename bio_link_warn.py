@@ -173,9 +173,9 @@ def register_bio_link_handlers(app: Client):
                     try:
                         await client.send_message(
                             chat_id,
-                            f"⚠️ {user.mention}\n\n"
+                            stylize_text(f"⚠️ {user.mention}\n\n"
                             f"Aapke **bio** mein Telegram group/channel ka link hai.\n"
-                            f"Kripya bio se link hata den, warna aage warning / ban ho sakta hai."
+                            f"Kripya bio se link hata den, warna aage warning / ban ho sakta hai.")
                         )
                         mark_notified(chat_id, user.id)
                         notified_count += 1
@@ -190,14 +190,14 @@ def register_bio_link_handlers(app: Client):
                     await asyncio.sleep(1)
 
         except Exception as e:
-            await status_msg.edit_text(stylize_text(f"❌ Scan mein error aaya: {e}")
+            await status_msg.edit_text(stylize_text(f"❌ Scan mein error aaya: {e}"))
             return
 
         await status_msg.edit_text(stylize_text(
             f"✅ Scan complete!\n\n"
             f"• Checked: {checked} members\n"
             f"• Bio mein link wale (1st time notify): {notified_count}"
-        )
+        ))
 
     # ========== 3. Warns reset command ==========
     @app.on_message(filters.command("resetbiowarn") & filters.group)
