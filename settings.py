@@ -9,13 +9,14 @@ from pathlib import Path
 
 from pyrogram import filters
 from pyrogram.enums import ChatMemberStatus
-from pyrogram.types import InlineKeyboardMarkup, ChatPermissions
+from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, ChatPermissions
 from pyrogram.errors import RPCError
 
 from ui import styled_button, reply_styled, stylize_text
 
 LOGGER = logging.getLogger(__name__)
 STORE = Path("group_settings.json")
+WELCOME_STORE = Path("welcome_settings.json")
 _CACHE = {}
 _FLOOD = defaultdict(deque)
 _REPEAT = defaultdict(lambda: deque())
@@ -84,6 +85,70 @@ def _save():
     temp.write_text(json.dumps(_CACHE, ensure_ascii=False, indent=2), encoding="utf-8")
     temp.replace(STORE)
 
+
+def _load_welcome():
+    try:
+        data = json.loads(WELCOME_STORE.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+_WELCOME = _load_welcome()
+
+
+def _save_welcome():
+    temp = WELCOME_STORE.with_suffix(".tmp")
+    temp.write_text(json.dumps(_WELCOME, ensure_ascii=False, indent=2), encoding="utf-8")
+    temp.replace(WELCOME_STORE)
+
+
+def _welcome_config(chat_id):
+    return _WELCOME.setdefault(str(chat_id), {
+        "text": "👋 Welcome {mention} to {chat}!",
+        "photo": None,
+        "button_text": None,
+        "button_url": None,
+    })
+
+
+def _valid_http_url(value):
+    from urllib.parse import urlsplit
+    try:
+        parsed = urlsplit((value or "").strip())
+        return parsed.scheme in ("https", "http") and bool(parsed.netloc)
+    except ValueError:
+        return False
+
+
+def _welcome_keyboard(chat_id):
+    config = _welcome_config(chat_id)
+    if config.get("button_text") and _valid_http_url(config.get("button_url")):
+        return InlineKeyboardMarkup([[
+            InlineKeyboardButton(config["button_text"][:64], url=config["button_url"])
+        ]])
+    return None
+
+
+def _welcome_panel(chat_id):
+    config = _welcome_config(chat_id)
+    image_state = "SET" if config.get("photo") else "NOT SET"
+    button_state = "SET" if config.get("button_text") else "NOT SET"
+    return (
+        "👋 <b>WELCOME CUSTOMIZATION</b>\n\n"
+        f"<b>Message:</b> {config.get('text', '')}\n"
+        f"<b>Welcome image:</b> {image_state}\n"
+        f"<b>Welcome button:</b> {button_state}\n\n"
+        "<b>Commands:</b>\n"
+        "• /setwelcome Your welcome text\n"
+        "• Reply to a photo with /setwelcomeimage\n"
+        "• /setwelcomebutton Button name | https://example.com\n"
+        "• /clearwelcomeimage\n"
+        "• /clearwelcomebutton\n\n"
+        "Variables: {mention}, {name}, {chat}"
+    )
+
+
 def enabled(chat_id, key):
     return bool(_CACHE.get(str(chat_id), {}).get(key, key == "check_links"))
 
@@ -107,6 +172,7 @@ def _main_keyboard(chat_id):
             row.append(styled_button(label, callback_data=f"gm:cat:{key}:{chat_id}"))
         rows.append(row)
     rows.append([
+        styled_button("🖼 Welcome Customize", callback_data=f"gm:welcomehelp:{chat_id}"),
         styled_button("🔄 Refresh", callback_data=f"gm:home:{chat_id}"),
         styled_button("✖ Close", callback_data=f"gm:close:{chat_id}"),
     ])
@@ -156,6 +222,11 @@ def register_settings_handlers(app):
             if not query.from_user or not await _is_admin(client, chat_id, query.from_user.id):
                 return await query.answer("Only group admins can change settings.", show_alert=True)
 
+            if action == "welcomehelp":
+                await query.message.edit_text(stylize_text(_welcome_panel(chat_id)), reply_markup=InlineKeyboardMarkup([
+                    [styled_button("⬅ Back to Settings", callback_data=f"gm:home:{chat_id}")]
+                ]))
+                return await query.answer()
             if action == "close":
                 await query.message.delete()
                 return await query.answer("Settings closed.")
@@ -181,6 +252,70 @@ def register_settings_handlers(app):
         except Exception:
             LOGGER.exception("Group settings callback failed")
             await query.answer("Unable to update settings. Please try again.", show_alert=True)
+
+
+    @app.on_message(filters.command("welcome") & filters.group)
+    async def welcome_config_command(client, message):
+        if not message.from_user or not await _is_admin(client, message.chat.id, message.from_user.id):
+            return await reply_styled(message, "Only group admins can configure welcome messages.")
+        await reply_styled(message, _welcome_panel(message.chat.id), parse_mode="html",
+            reply_markup=InlineKeyboardMarkup([
+                [styled_button("⚙️ Group Settings", callback_data=f"gm:home:{message.chat.id}")]
+            ]))
+
+    @app.on_message(filters.command("setwelcome") & filters.group)
+    async def set_welcome_text(client, message):
+        if not message.from_user or not await _is_admin(client, message.chat.id, message.from_user.id):
+            return await reply_styled(message, "Only group admins can change the welcome message.")
+        value = (message.text or "").partition(" ")[2].strip()
+        if not value:
+            return await reply_styled(message, "Usage: /setwelcome Welcome {mention} to {chat}!")
+        _welcome_config(message.chat.id)["text"] = value[:1000]
+        _save_welcome()
+        await reply_styled(message, "Welcome message saved. Use /welcome to view all customization options.")
+
+    @app.on_message(filters.command("setwelcomeimage") & filters.group)
+    async def set_welcome_image(client, message):
+        if not message.from_user or not await _is_admin(client, message.chat.id, message.from_user.id):
+            return await reply_styled(message, "Only group admins can change the welcome image.")
+        replied = message.reply_to_message
+        if not replied or not replied.photo:
+            return await reply_styled(message, "Reply to a photo with /setwelcomeimage.")
+        _welcome_config(message.chat.id)["photo"] = replied.photo.file_id
+        _save_welcome()
+        await reply_styled(message, "Welcome image saved.")
+
+    @app.on_message(filters.command("clearwelcomeimage") & filters.group)
+    async def clear_welcome_image(client, message):
+        if not message.from_user or not await _is_admin(client, message.chat.id, message.from_user.id):
+            return await reply_styled(message, "Only group admins can change the welcome image.")
+        _welcome_config(message.chat.id)["photo"] = None
+        _save_welcome()
+        await reply_styled(message, "Welcome image cleared.")
+
+    @app.on_message(filters.command("setwelcomebutton") & filters.group)
+    async def set_welcome_button(client, message):
+        if not message.from_user or not await _is_admin(client, message.chat.id, message.from_user.id):
+            return await reply_styled(message, "Only group admins can add welcome buttons.")
+        value = (message.text or "").partition(" ")[2]
+        if "|" not in value:
+            return await reply_styled(message, "Usage: /setwelcomebutton Button name | https://example.com")
+        label, url = [part.strip() for part in value.split("|", 1)]
+        if not label or len(label) > 64 or not _valid_http_url(url):
+            return await reply_styled(message, "Enter a button name (max 64 chars) and a valid http(s) URL.")
+        config = _welcome_config(message.chat.id)
+        config["button_text"], config["button_url"] = label, url
+        _save_welcome()
+        await reply_styled(message, "Welcome button saved.")
+
+    @app.on_message(filters.command("clearwelcomebutton") & filters.group)
+    async def clear_welcome_button(client, message):
+        if not message.from_user or not await _is_admin(client, message.chat.id, message.from_user.id):
+            return await reply_styled(message, "Only group admins can remove welcome buttons.")
+        config = _welcome_config(message.chat.id)
+        config["button_text"], config["button_url"] = None, None
+        _save_welcome()
+        await reply_styled(message, "Welcome button removed.")
 
     @app.on_message(filters.group & ~filters.service, group=10)
     async def enforce_group_settings(client, message):
@@ -276,9 +411,16 @@ def register_settings_handlers(app):
             if user.is_bot:
                 continue
             try:
-                await reply_styled(message, 
-                    f"👋 Welcome {user.mention} to <b>{message.chat.title}</b>!",
-                )
+                config = _welcome_config(message.chat.id)
+                template = config.get("text") or "👋 Welcome {mention} to {chat}!"
+                caption = template.replace("{mention}", user.mention).replace("{name}", user.first_name or "there").replace("{chat}", message.chat.title or "our group")
+                photo = config.get("photo")
+                if photo:
+                    await client.send_photo(message.chat.id, photo, caption=stylize_text(caption),
+                        reply_markup=_welcome_keyboard(message.chat.id))
+                else:
+                    await client.send_message(message.chat.id, stylize_text(caption),
+                        reply_markup=_welcome_keyboard(message.chat.id))
             except RPCError:
                 pass
 
