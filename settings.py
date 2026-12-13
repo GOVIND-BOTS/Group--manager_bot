@@ -128,17 +128,20 @@ def _valid_http_url(value):
 
 def _welcome_keyboard(chat_id):
     config = _welcome_config(chat_id)
-    if config.get("button_text") and _valid_http_url(config.get("button_url")):
-        return InlineKeyboardMarkup([[
-            InlineKeyboardButton(config["button_text"][:64], url=config["button_url"])
-        ]])
-    return None
+    buttons = config.get("buttons") or []
+    if not buttons and config.get("button_text") and _valid_http_url(config.get("button_url")):
+        buttons = [{"text": config["button_text"], "url": config["button_url"]}]
+    rows = [
+        [InlineKeyboardButton(item["text"][:64], url=item["url"])]
+        for item in buttons if item.get("text") and _valid_http_url(item.get("url"))
+    ]
+    return InlineKeyboardMarkup(rows) if rows else None
 
 
 def _welcome_panel(chat_id):
     config = _welcome_config(chat_id)
     image_state = "SET" if config.get("photo") else "NOT SET"
-    button_state = "SET" if config.get("button_text") else "NOT SET"
+    button_state = f"{len(config.get('buttons', []))} SET" if config.get("buttons") else ("SET" if config.get("button_text") else "NOT SET")
     return (
         "👋 <b>WELCOME CUSTOMIZATION</b>\n\n"
         f"<b>Message:</b> {config.get('text', '')}\n"
@@ -331,8 +334,28 @@ def register_settings_handlers(app):
             return await reply_styled(message, "Enter a button name (max 64 chars) and a valid http(s) URL.")
         config = _welcome_config(message.chat.id)
         config["button_text"], config["button_url"] = label, url
+        config["buttons"] = [{"text": label, "url": url}]
         _save_welcome()
-        await reply_styled(message, "Welcome button saved.")
+        await reply_styled(message, "Welcome button saved. Use /addwelcomebutton to add more.")
+
+
+    @app.on_message(filters.command("addwelcomebutton") & filters.group)
+    async def add_welcome_button(client, message):
+        if not message.from_user or not await _is_admin(client, message.chat.id, message.from_user.id):
+            return await reply_styled(message, "Only group admins can add welcome buttons.")
+        value = (message.text or "").partition(" ")[2]
+        if "|" not in value:
+            return await reply_styled(message, "Usage: /addwelcomebutton Button name | https://example.com")
+        label, url = [part.strip() for part in value.split("|", 1)]
+        if not label or len(label) > 64 or not _valid_http_url(url):
+            return await reply_styled(message, "Enter a button name (max 64 chars) and a valid http(s) URL.")
+        config = _welcome_config(message.chat.id)
+        buttons = config.setdefault("buttons", [])
+        if len(buttons) >= 6:
+            return await reply_styled(message, "A maximum of 6 welcome buttons is allowed.")
+        buttons.append({"text": label, "url": url})
+        _save_welcome()
+        await reply_styled(message, f"Welcome button added. Total: {len(buttons)}/6.")
 
     @app.on_message(filters.command("clearwelcomebutton") & filters.group)
     async def clear_welcome_button(client, message):
@@ -340,8 +363,9 @@ def register_settings_handlers(app):
             return await reply_styled(message, "Only group admins can remove welcome buttons.")
         config = _welcome_config(message.chat.id)
         config["button_text"], config["button_url"] = None, None
+        config["buttons"] = []
         _save_welcome()
-        await reply_styled(message, "Welcome button removed.")
+        await reply_styled(message, "All welcome buttons removed.")
 
     @app.on_message(filters.group & ~filters.service, group=10)
     async def enforce_group_settings(client, message):
