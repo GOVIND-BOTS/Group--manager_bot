@@ -364,7 +364,7 @@ async def help_callback(_, query):
     action = parts[1]
     if action == "home":
         await query.message.edit_caption(
-            caption=HELP_HEADER,
+            caption=stylize_text(HELP_HEADER),
             reply_markup=help_main_keyboard(),
         )
     elif action == "cat":
