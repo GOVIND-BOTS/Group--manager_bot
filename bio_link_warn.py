@@ -5,6 +5,7 @@ from pyrogram import Client, filters
 from pyrogram.types import Message
 from pyrogram.enums import ChatMemberStatus
 from pyrogram.errors import RPCError, ChatAdminRequired, UserAdminInvalid, FloodWait
+from settings import enabled
 import asyncio
 
 # Data files
@@ -104,8 +105,8 @@ def register_bio_link_handlers(app: Client):
         chat_id = message.chat.id
         user_id = user.id
 
-        # Admins skip
-        if await is_user_admin(client, chat_id, user_id):
+        # Admins skip; the Checks switch controls live bio-link enforcement.
+        if await is_user_admin(client, chat_id, user_id) or not enabled(chat_id, "check_links"):
             return
 
         # Bio mein link hai?
