@@ -169,14 +169,14 @@ def register_settings_handlers(app):
                 await query.message.delete()
                 return await query.answer("Settings closed.")
             if action == "home":
-                await query.message.edit_text(_settings_text(chat_id), reply_markup=_main_keyboard(chat_id))
+                await query.message.edit_text(stylize_text(_settings_text(chat_id)), reply_markup=_main_keyboard(chat_id))
                 return await query.answer()
             if action == "cat":
                 category = parts[2]
                 if category not in CATEGORIES:
                     return await query.answer("Unknown settings category.", show_alert=True)
                 await query.message.edit_text(
-                    f"⚙️ <b>{CATEGORIES[category][0]}</b>\n\nTap a setting to turn it ON or OFF.",
+                    stylize_text(f"⚙️ <b>{CATEGORIES[category][0]}</b>\n\nTap a setting to turn it ON or OFF."),
                     reply_markup=_category_keyboard(chat_id, category),
                 )
                 return await query.answer()
@@ -263,7 +263,7 @@ def register_settings_handlers(app):
                         ChatPermissions(can_send_messages=False),
                         until_date=datetime.now(timezone.utc) + timedelta(seconds=60),
                     )
-                    await client.send_message(chat_id, f"🌊 {user.mention} muted for 1 minute (flood protection).")
+                    await client.send_message(chat_id, stylize_text(f"🌊 {user.mention} muted for 1 minute (flood protection)."))
                 except RPCError:
                     pass
                 bucket.clear()
