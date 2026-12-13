@@ -1,3 +1,4 @@
 pyrogrammod==2.4.1
 TgCrypto
 cryptography>=42.0.0
+pymongo[srv]>=4.6,<5
