@@ -342,8 +342,8 @@ async def start_handler(_, message):
         f"👋 <a href=\"tg://user?id={message.from_user.id}\">{name}</a>!\n\n"
         "🍃 ˹TEAM ICC MANAGER BOT˼\n"
         "Your all-in-one group management assistant.\nAdd me to your group, promote me as admin, and manage your community with interactive controls.\n\n"
-        "Commands: `/ban`, `/unban`, `/mute`, `/unmute`, "
-        "`/gban`, `/ungban`, `/gmute`, `/ungmute`"
+        "Commands: <code>/ban</code>, <code>/unban</code>, <code>/mute</code>, <code>/unmute</code>, "
+        "<code>/gban</code>, <code>/ungban</code>, <code>/gmute</code>, <code>/ungmute</code>"
     )
     await reply_with_safe_buttons(message, text, message.chat.id, "start_image.jpg.png", start_keyboard(message.chat.id), ParseMode.HTML)
 
