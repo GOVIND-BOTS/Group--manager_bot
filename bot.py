@@ -430,12 +430,12 @@ async def help_callback(_, query):
 @app.on_callback_query(filters.regex(r"^iccpromote:"))
 async def promote_guide_callback(_, query):
     text = (
-        "<b>📌 HOW TO PROMOTE TEAM ICC MANAGER BOT</b>\\n\\n"
-        "1. Open your Telegram group.\\n"
-        "2. Tap the group name → Edit → Administrators.\\n"
-        "3. Choose Add Administrator and select this bot.\\n"
-        "4. Enable the permissions shown in the Required Permissions panel.\\n"
-        "5. Save changes, then send /settings in the group.\\n\\n"
+        "<b>📌 HOW TO PROMOTE TEAM ICC MANAGER BOT</b>\n\n"
+        "1. Open your Telegram group.\n"
+        "2. Tap the group name → Edit → Administrators.\n"
+        "3. Choose Add Administrator and select this bot.\n"
+        "4. Enable the permissions shown in the Required Permissions panel.\n"
+        "5. Save changes, then send /settings in the group.\n\n"
         "Only the group owner or an admin allowed to add administrators can promote the bot."
     )
     await edit_panel(query,caption=text, parse_mode=ParseMode.HTML,
@@ -450,9 +450,9 @@ async def promote_guide_callback(_, query):
 @app.on_callback_query(filters.regex(r"^iccowner:"))
 async def owner_panel_callback(_, query):
     text = (
-        "<b>👑 GOVIND BOTS ICC OWNER</b>\\n\\n"
-        "Team ICC Manager Bot\\n"
-        "Powered by GOVIND BOTS.\\n\\n"
+        "<b>👑 GOVIND BOTS ICC OWNER</b>\n\n"
+        "Team ICC Manager Bot\n"
+        "Powered by GOVIND BOTS.\n\n"
         f"Owner ID: <code>{OWNER_ID}</code>"
     )
     await edit_panel(query,caption=text, parse_mode=ParseMode.HTML,
@@ -465,7 +465,7 @@ async def owner_panel_callback(_, query):
 @app.on_callback_query(filters.regex(r"^iccstart:home$"))
 async def start_home_callback(_, query):
     await edit_panel(query,
-        caption=stylize_text("🍃 TEAM ICC MANAGER BOT\\nYour all-in-one group management assistant."),
+        caption=stylize_text("🍃 TEAM ICC MANAGER BOT\nYour all-in-one group management assistant."),
         reply_markup=start_keyboard(query.message.chat.id, (await app.get_me()).username),
     )
     await query.answer()
@@ -474,12 +474,12 @@ async def start_home_callback(_, query):
 @app.on_callback_query(filters.regex(r"^icchelp:guide$"))
 async def help_guide_callback(_, query):
     text = (
-        "<b>⚙️ GROUP SETTINGS — QUICK GUIDE</b>\\n\\n"
-        "1. Add this bot to your group.\\n"
-        "2. Promote it as administrator and grant the required permissions.\\n"
-        "3. Send /settings in the group.\\n"
-        "4. Choose a category, then tap a setting to switch it ON or OFF.\\n"
-        "5. Test each protection with a non-admin account.\\n\\n"
+        "<b>⚙️ GROUP SETTINGS — QUICK GUIDE</b>\n\n"
+        "1. Add this bot to your group.\n"
+        "2. Promote it as administrator and grant the required permissions.\n"
+        "3. Send /settings in the group.\n"
+        "4. Choose a category, then tap a setting to switch it ON or OFF.\n"
+        "5. Test each protection with a non-admin account.\n\n"
         "Settings are saved separately for each group."
     )
     await edit_panel(query,caption=text, parse_mode=ParseMode.HTML,
@@ -661,14 +661,14 @@ async def bot_added_setup_guide(_, message):
     if not any(member.id == me.id for member in message.new_chat_members):
         return
     text = (
-        "<b>👋 THANK YOU FOR ADDING TEAM ICC MANAGER BOT!</b>\\n\\n"
-        "To activate group management, promote me as an administrator.\\n\\n"
-        "<b>Required permissions:</b>\\n"
-        "• Delete Messages — spam, links and cleanup\\n"
-        "• Ban Users — ban/unban and member protection\\n"
-        "• Restrict Members — mute and anti-flood\\n"
-        "• Invite Users — only if you need invite-management features\\n\\n"
-        "<b>After promotion:</b> send /settings and open each category to configure your group.\\n"
+        "<b>👋 THANK YOU FOR ADDING TEAM ICC MANAGER BOT!</b>\n\n"
+        "To activate group management, promote me as an administrator.\n\n"
+        "<b>Required permissions:</b>\n"
+        "• Delete Messages — spam, links and cleanup\n"
+        "• Ban Users — ban/unban and member protection\n"
+        "• Restrict Members — mute and anti-flood\n"
+        "• Invite Users — only if you need invite-management features\n\n"
+        "<b>After promotion:</b> send /settings and open each category to configure your group.\n"
         "Use /help for the command guide. Settings are saved per group."
     )
     try:
