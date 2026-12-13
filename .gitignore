@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.env
+moderation_data.json
+group_settings.json
+bio_warns.json
+bio_notified.json
+*.log
