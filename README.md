@@ -4,11 +4,13 @@
 - `/start` works in private chat and groups, with Owner, Add Me To Your Group, Group/Channel and Updates buttons.
 - Group moderation: `/ban`, `/unban`, `/mute`, `/unmute`
 - Global moderation list: `/gban`, `/ungban`, `/gmute`, `/ungmute`
-- `/help`, `/commands`, `/id`
+- `/help`, `/commands`, `/id`, `/settings` (Group Help-style interactive dashboard)
+- Per-group settings: regulation, anti-spam, welcome/goodbye, anti-flood, media/link blocks, CAPS filter, and more
+- Inline ON/OFF controls with admin-only callbacks
 - MongoDB stores global ban/mute lists persistently.
 
 ## Environment variables
-Set the variables from `.env.example` in your hosting provider. Do not commit real tokens or MongoDB credentials.
+Set the variables from `.env.example` in your hosting provider. Never commit real tokens or API credentials. All Telegram credentials must be environment variables.
 
 ## Setup
 1. Create a bot with @BotFather and copy its token.
@@ -26,7 +28,7 @@ Set the variables from `.env.example` in your hosting provider. Do not commit re
 ## Telegram permissions
 Add the bot to your group and promote it to admin. Enable **Ban Users** and **Restrict Members**. For best results, disable privacy mode in @BotFather if you want the bot to inspect ordinary group messages for global mute enforcement.
 
-## Command usage
+## Group settings\nUse `/settings` in a group as an administrator. Choose a category and toggle individual protections. Settings are stored separately per group in `group_settings.json`.\n\n## Command usage
 Reply to a user's message with `/ban`, `/mute`, etc., or use `/ban @username reason`.
 For numeric user IDs, the target user must be known to the bot (for example, they interacted with it) or Telegram may return `PeerIdInvalid`.
 
