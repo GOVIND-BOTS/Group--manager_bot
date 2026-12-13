@@ -21,6 +21,7 @@ Set these in your hosting provider. Do not commit real credentials.
 - API_HASH
 - BOT_TOKEN
 - OWNER_ID
+- MONGODB_URI
 - CLONE_ENCRYPTION_KEY (needed only for personal bot clones)
 
 Optional: OWNER_URL, GROUP_URL, CHANNEL_URL, BOT_USERNAME. See .env.example. Credentials are not hardcoded in source.
@@ -44,7 +45,9 @@ The clone manager starts child bot processes inside the same Railway service. Th
 ## Group settings
 Promote the bot to administrator, then send /settings in the group. Select a category and tap a setting to switch it ON or OFF. The bot checks that the person pressing a settings button is a group administrator.
 
-Settings are stored per group in group_settings.json; global moderation lists are stored in moderation_data.json. These are local JSON files. On hosts with ephemeral filesystems, use a persistent disk or move storage to a database before relying on settings across redeployments.
+All persistent bot state is stored in MongoDB: per-group settings, welcome text/images/buttons, global moderation lists, warning settings, bio-link warning counts and scan-notification history. Data is isolated by BOT_INSTANCE_ID, so personal clones do not overwrite the main bot's state.
+
+Set MONGODB_URI to your MongoDB Atlas connection string and optionally set MONGODB_DATABASE (default: group_manager). The bot checks the database connection at startup and stops with a clear error if MongoDB is unavailable; it will not silently fall back to temporary local storage. On first startup, existing local JSON data is imported into MongoDB when the corresponding database record does not already exist. Keep the same MongoDB database and credentials across redeployments.
 
 ## Deployment
 - Render: use a Background Worker with build command pip install -r requirements.txt and start command python bot.py.
