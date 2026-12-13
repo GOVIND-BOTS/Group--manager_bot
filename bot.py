@@ -19,17 +19,18 @@ from pyrogram.errors import ChatAdminRequired, UserAdminInvalid, RPCError
 
 # ==================== BIO LINK WARN IMPORT ====================
 from bio_link_warn import register_bio_link_handlers
+from settings import register_settings_handlers
 # =============================================================
 
-API_ID = int(os.getenv("API_ID", "28811345"))
-API_HASH = os.getenv("API_HASH", "8df803a8832e85ddddcd8c05fe840a05")
-BOT_TOKEN = os.getenv("BOT_TOKEN", "8999750576:AAEHat76G7Dt9hkalIxn0GZX28fZDkPezdE")
+API_ID = int(os.getenv("API_ID", "0"))
+API_HASH = os.getenv("API_HASH", "")
+BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 OWNER_ID = int(os.getenv("OWNER_ID", "8250224070"))
 
 OWNER_URL = os.getenv("OWNER_URL", "https://t.me/govind_official_mp13")
 GROUP_URL = os.getenv("GROUP_URL", "https://t.me/yourgroup")
 CHANNEL_URL = os.getenv("CHANNEL_URL", "https://t.me/yourchannel")
-BOT_USERNAME = os.getenv("BOT_USERNAME", "").lstrip("@Gp_testingbot")
+BOT_USERNAME = os.getenv("BOT_USERNAME", "").lstrip("@")
 
 DATA_FILE = Path("moderation_data.json")
 
@@ -361,6 +362,7 @@ async def id_handler(_, message):
 
 # ==================== BIO LINK WARN REGISTER ====================
 register_bio_link_handlers(app)
+register_settings_handlers(app)
 # ===============================================================
 
 
