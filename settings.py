@@ -9,8 +9,10 @@ from pathlib import Path
 
 from pyrogram import filters
 from pyrogram.enums import ChatMemberStatus
-from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, ChatPermissions
+from pyrogram.types import InlineKeyboardMarkup, ChatPermissions
 from pyrogram.errors import RPCError
+
+from ui import styled_button, reply_styled, stylize_text
 
 LOGGER = logging.getLogger(__name__)
 STORE = Path("group_settings.json")
@@ -111,11 +113,11 @@ def _main_keyboard(chat_id):
     for i in range(0, len(names), 2):
         row = []
         for key, (label, _) in names[i:i+2]:
-            row.append(InlineKeyboardButton(label, callback_data=f"gm:cat:{key}:{chat_id}"))
+            row.append(styled_button(label, callback_data=f"gm:cat:{key}:{chat_id}"))
         rows.append(row)
     rows.append([
-        InlineKeyboardButton("🔄 Refresh", callback_data=f"gm:home:{chat_id}"),
-        InlineKeyboardButton("✖ Close", callback_data=f"gm:close:{chat_id}"),
+        styled_button("🔄 Refresh", callback_data=f"gm:home:{chat_id}"),
+        styled_button("✖ Close", callback_data=f"gm:close:{chat_id}"),
     ])
     return InlineKeyboardMarkup(rows)
 
@@ -124,13 +126,13 @@ def _category_keyboard(chat_id, category):
     rows = []
     for key, label in items:
         state = enabled(chat_id, key)
-        rows.append([InlineKeyboardButton(
+        rows.append([styled_button(
             f"{'🟢' if state else '⚪'} {label}: {'ON' if state else 'OFF'}",
             callback_data=f"gm:toggle:{category}:{key}:{chat_id}",
         )])
     rows.append([
-        InlineKeyboardButton("⬅ Back to Settings", callback_data=f"gm:home:{chat_id}"),
-        InlineKeyboardButton("✖ Close", callback_data=f"gm:close:{chat_id}"),
+        styled_button("⬅ Back to Settings", callback_data=f"gm:home:{chat_id}"),
+        styled_button("✖ Close", callback_data=f"gm:close:{chat_id}"),
     ])
     return InlineKeyboardMarkup(rows)
 
@@ -146,8 +148,8 @@ def register_settings_handlers(app):
     @app.on_message(filters.command(["settings", "config"]) & filters.group)
     async def settings_command(client, message):
         if not message.from_user or not await _is_admin(client, message.chat.id, message.from_user.id):
-            return await message.reply_text("❌ Only group admins can open settings.")
-        await message.reply_text(
+            return await reply_styled(message, "❌ Only group admins can open settings.")
+        await reply_styled(message, 
             _settings_text(message.chat.id),
             reply_markup=_main_keyboard(message.chat.id),
         )
@@ -283,7 +285,7 @@ def register_settings_handlers(app):
             if user.is_bot:
                 continue
             try:
-                await message.reply_text(
+                await reply_styled(message, 
                     f"👋 Welcome {user.mention} to <b>{message.chat.title}</b>!",
                 )
             except RPCError:
@@ -316,6 +318,6 @@ def register_settings_handlers(app):
         if not user or not enabled(message.chat.id, "goodbye"):
             return
         try:
-            await message.reply_text(f"👋 Goodbye {user.mention}!")
+            await reply_styled(message, f"👋 Goodbye {user.mention}!")
         except RPCError:
             pass
