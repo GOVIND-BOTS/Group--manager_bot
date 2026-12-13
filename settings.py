@@ -39,12 +39,10 @@ CATEGORIES = {
     "antiflood": ("🌊 Anti-Flood", [("anti_flood", "Flood protection")]),
     "goodbye": ("👋 Goodbye", [("goodbye", "Goodbye messages")]),
     "alphabets": ("🔤 Alphabets", [("anti_caps", "Excessive CAPS")]),
-    "captcha": ("🧩 Captcha", [("captcha", "New member verification")]),
     "checks": ("🧹 Checks", [
         ("check_links", "Telegram links in bio"),
         ("anti_spam", "Repeated messages"),
     ]),
-    "admin": ("🆘 @Admin", [("admin_alert", "Admin alert replies")]),
     "blocks": ("🔒 Blocks", [
         ("lock_links", "Links"),
         ("lock_forward", "Forwarded messages"),
@@ -58,21 +56,14 @@ CATEGORIES = {
         ("block_voice", "Voice messages"),
         ("block_documents", "Documents"),
     ]),
-    "porn": ("🔞 Porn", [("block_adult_links", "Adult-site links")]),
-    "warns": ("❗ Warns", [("warn_enabled", "Warning system")]),
-    "night": ("🌙 Night", [("night_mode", "Night mode")]),
-    "tag": ("🔔 Tag", [("tag_protection", "Mass-mention protection")]),
     "link": ("🔗 Link", [
         ("lock_links", "Block links"),
         ("allow_group_links", "Allow Telegram group links"),
     ]),
-    "guardian": ("🛡 Guardian Bot", [("guardian", "Guardian protection")]),
-    "approval": ("📬 Approval mode", [("approval_mode", "Approve new members")]),
     "deleting": ("🗑 Deleting Messages", [
         ("delete_commands", "Delete commands"),
         ("delete_service", "Delete service messages"),
     ]),
-    "lang": ("🇬🇧 Language", [("language_english", "English")]),
     "other": ("▶️ Other", [
         ("anti_caps", "Anti-CAPS"),
         ("anti_bot", "Block newly added bots"),
