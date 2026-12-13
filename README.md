@@ -33,7 +33,7 @@ Optional: OWNER_URL, GROUP_URL, CHANNEL_URL, BOT_USERNAME. See .env.example. Cre
 5. Start with python bot.py.
 
 ## Personal bot clones
-1. Generate a Fernet key: `python -c \"from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())\"`.
+1. Generate a Fernet key: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
 2. Set `CLONE_ENCRYPTION_KEY` in Railway. Keep it private and do not rotate it unless you re-encrypt the stored clone tokens.
 3. Mount a Railway Volume at `/app/data`, then set `BOT_DATA_DIR=/app/data` and `CLONE_DB_PATH=/app/data/clones.sqlite3`.
 4. Users send `/clone` in private, create a bot with @BotFather, then send `/addclone TOKEN`. The token message is deleted after receipt and the token is stored encrypted. Each user can register up to three bots.
