@@ -24,7 +24,7 @@ Set these in your hosting provider. Do not commit real credentials.
 - MONGODB_URI
 - CLONE_ENCRYPTION_KEY (needed only for personal bot clones)
 
-Optional: OWNER_URL, GROUP_URL, CHANNEL_URL, BOT_USERNAME. See .env.example. Credentials are not hardcoded in source.
+Optional: MONGODB_DATABASE (default: group_manager), OWNER_URL, GROUP_URL, CHANNEL_URL, BOT_USERNAME. See .env.example. Credentials are not hardcoded in source.
 
 ## Setup
 1. Create a bot with @BotFather.
@@ -40,7 +40,7 @@ Optional: OWNER_URL, GROUP_URL, CHANNEL_URL, BOT_USERNAME. See .env.example. Cre
 4. Users send `/clone` in private, create a bot with @BotFather, then send `/addclone TOKEN`. The token message is deleted after receipt and the token is stored encrypted. Each user can register up to three bots.
 5. Use `/myclones` and `/stopclone BOT_ID` to manage personal bots.
 
-The clone manager starts child bot processes inside the same Railway service. The persistent volume is required to retain encrypted tokens and each bot's settings across redeploys.
+The clone manager starts child bot processes inside the same Railway service. The persistent volume is required to retain encrypted clone tokens in SQLite. Each clone's group and welcome settings are stored separately in MongoDB using its BOT_INSTANCE_ID.
 
 ## Group settings
 Promote the bot to administrator, then send /settings in the group. Select a category and tap a setting to switch it ON or OFF. The bot checks that the person pressing a settings button is a group administrator.
