@@ -9,7 +9,7 @@ from collections import defaultdict, deque
 from pathlib import Path
 
 from pyrogram import filters
-from pyrogram.enums import ChatMemberStatus
+from pyrogram.enums import ChatMemberStatus, ParseMode
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, ChatPermissions
 from pyrogram.errors import RPCError
 
@@ -132,7 +132,7 @@ def _welcome_keyboard(chat_id):
     if not buttons and config.get("button_text") and _valid_http_url(config.get("button_url")):
         buttons = [{"text": config["button_text"], "url": config["button_url"]}]
     rows = [
-        [InlineKeyboardButton(item["text"][:64], url=item["url"])]
+        [styled_button(item["text"][:64], url=item["url"], style="primary")]
         for item in buttons if item.get("text") and _valid_http_url(item.get("url"))
     ]
     return InlineKeyboardMarkup(rows) if rows else None
@@ -489,10 +489,10 @@ def register_settings_handlers(app):
                 photo = config.get("photo")
                 if photo:
                     await client.send_photo(message.chat.id, photo, caption=stylize_text(caption),
-                        reply_markup=_welcome_keyboard(message.chat.id))
+                        parse_mode=ParseMode.HTML, reply_markup=_welcome_keyboard(message.chat.id))
                 else:
                     await client.send_message(message.chat.id, stylize_text(caption),
-                        reply_markup=_welcome_keyboard(message.chat.id))
+                        parse_mode=ParseMode.HTML, reply_markup=_welcome_keyboard(message.chat.id))
             except RPCError:
                 pass
 
