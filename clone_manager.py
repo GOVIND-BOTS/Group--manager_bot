@@ -14,6 +14,7 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.getenv("BOT_DATA_DIR", str(BASE_DIR)))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = Path(os.getenv("CLONE_DB_PATH", str(DATA_DIR / "clones.sqlite3")))
+DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 ENCRYPTION_KEY = os.getenv("CLONE_ENCRYPTION_KEY", "").strip()
 RUNNING = {}
 TOKEN_RE = re.compile(r"^\d{5,}:[A-Za-z0-9_-]{25,}$")
@@ -37,7 +38,10 @@ def _db():
 def _cipher():
     if not ENCRYPTION_KEY:
         raise RuntimeError("CLONE_ENCRYPTION_KEY is not configured.")
-    return Fernet(ENCRYPTION_KEY.encode())
+    try:
+        return Fernet(ENCRYPTION_KEY.encode())
+    except Exception as exc:
+        raise RuntimeError("CLONE_ENCRYPTION_KEY is invalid. Generate a Fernet key and set it in Railway.") from exc
 
 
 def _spawn(bot_id, owner_id, token):
