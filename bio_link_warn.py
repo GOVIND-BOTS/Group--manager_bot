@@ -1,4 +1,5 @@
 import re
+import os
 import json
 from pathlib import Path
 from pyrogram import Client, filters
@@ -10,8 +11,11 @@ from ui import styled_button, reply_styled, stylize_text
 import asyncio
 
 # Data files
-WARN_DATA_FILE = Path("bio_warns.json")
-NOTIFIED_FILE = Path("bio_notified.json")   # jis user ko 1 baar already bata diya
+DATA_DIR = Path(os.getenv("BOT_DATA_DIR", "."))
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+INSTANCE_ID = re.sub(r"[^A-Za-z0-9_-]", "_", os.getenv("BOT_INSTANCE_ID", "main"))
+WARN_DATA_FILE = DATA_DIR / f"bio_warns_{INSTANCE_ID}.json"
+NOTIFIED_FILE = DATA_DIR / f"bio_notified_{INSTANCE_ID}.json"   # jis user ko 1 baar already bata diya
 WARN_LIMIT = 6
 
 # Telegram group/channel invite / public links
