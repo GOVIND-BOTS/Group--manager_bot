@@ -16,7 +16,7 @@ from pathlib import Path
 from pyrogram import Client, filters
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, ChatPermissions
 from pyrogram.enums import ChatMemberStatus
-from pyrogram.errors import ChatAdminRequired, UserAdminInvalid, RPCError
+from pyrogram.errors import ChatAdminRequired, UserAdminInvalid, RPCError, ButtonUrlInvalid
 
 # ==================== BIO LINK WARN IMPORT ====================
 from bio_link_warn import register_bio_link_handlers
@@ -88,6 +88,22 @@ def _valid_button_url(value):
         return value
     except ValueError:
         return None
+
+
+async def reply_with_safe_buttons(message, text, chat_id=None):
+    """Send /start or /help even if a configured URL button is rejected."""
+    try:
+        return await message.reply_text(
+            text,
+            reply_markup=buttons(chat_id),
+            disable_web_page_preview=True,
+        )
+    except ButtonUrlInvalid:
+        # Retry without inline URL buttons; keep the command fully usable.
+        return await message.reply_text(
+            text,
+            disable_web_page_preview=True,
+        )
 
 
 def buttons(chat_id=None):
@@ -225,38 +241,36 @@ async def unmute_user(chat_id, user_id):
 @app.on_message(filters.command("start"))
 async def start_handler(_, message):
     name = message.from_user.first_name if message.from_user else "there"
-
-    await message.reply_text(
-        f"👋 Hello {name}!\n\n"
-        "🤖 **Telegram Group Management Bot**\n"
-        "Mujhe apne group mein add karein aur admin rights dein.\n\n"
+    text = (
+        f"👋 Hello {name}!\\n\\n"
+        "🤖 **Telegram Group Management Bot**\\n"
+        "Mujhe apne group mein add karein aur admin rights dein.\\n\\n"
         "Commands: `/ban`, `/unban`, `/mute`, `/unmute`, "
-        "`/gban`, `/ungban`, `/gmute`, `/ungmute`",
-        reply_markup=buttons(message.chat.id),
-        disable_web_page_preview=True
+        "`/gban`, `/ungban`, `/gmute`, `/ungmute`"
     )
+    await reply_with_safe_buttons(message, text, message.chat.id)
 
 
 @app.on_message(filters.command(["help", "commands"]))
 async def help_handler(_, message):
-    await message.reply_text(
-        "**Moderation Commands**\n\n"
-        "`/ban` - User ko group se ban karein\n"
-        "`/unban` - Group ban remove karein\n"
-        "`/mute` - User ko mute karein\n"
-        "`/unmute` - User ka mute remove karein\n"
-        "`/gban` - Global ban list mein add karein\n"
-        "`/ungban` - Global ban list se remove karein\n"
-        "`/gmute` - Global mute list mein add karein\n"
-        "`/ungmute` - Global mute list se remove karein\n"
-        "`/id` - User aur chat ID dekhein\n"
-        "`/settings` - Group Help-style interactive settings\n\n"
-        "User ke message par reply karein ya @username dein.\n\n"
-        "**Bio Link Protection:**\n"
-        "`/scanbio` - Group ke members scan karke bio link walo ko 1 baar notify kare\n"
-        "`/resetbiowarn` - Kisi user ke bio warns reset kare (reply karke)",
-        reply_markup=buttons()
+    text = (
+        "**Moderation Commands**\\n\\n"
+        "`/ban` - User ko group se ban karein\\n"
+        "`/unban` - Group ban remove karein\\n"
+        "`/mute` - User ko mute karein\\n"
+        "`/unmute` - User ka mute remove karein\\n"
+        "`/gban` - Global ban list mein add karein\\n"
+        "`/ungban` - Global ban list se remove karein\\n"
+        "`/gmute` - Global mute list mein add karein\\n"
+        "`/ungmute` - Global mute list se remove karein\\n"
+        "`/id` - User aur chat ID dekhein\\n"
+        "`/settings` - Group Help-style interactive settings\\n\\n"
+        "User ke message par reply karein ya @username dein.\\n\\n"
+        "**Bio Link Protection:**\\n"
+        "`/scanbio` - Group ke members scan karke bio link walo ko 1 baar notify kare\\n"
+        "`/resetbiowarn` - Kisi user ke bio warns reset kare (reply karke)"
     )
+    await reply_with_safe_buttons(message, text)
 
 
 @app.on_message(filters.command([
