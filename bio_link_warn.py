@@ -8,6 +8,7 @@ from pyrogram.enums import ChatMemberStatus
 from pyrogram.errors import RPCError, ChatAdminRequired, UserAdminInvalid, FloodWait
 from settings import enabled
 from ui import styled_button, reply_styled, stylize_text
+from storage import load_state, save_state
 import asyncio
 
 # Data files
@@ -33,8 +34,8 @@ def load_json(file: Path):
 def save_json(file: Path, data):
     file.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
-WARNS = load_json(WARN_DATA_FILE)          # {chat_id: {user_id: count}}
-NOTIFIED = load_json(NOTIFIED_FILE)        # {chat_id: [user_id, ...]}
+WARNS = load_state("bio_warns", load_json(WARN_DATA_FILE))          # {chat_id: {user_id: count}}
+NOTIFIED = load_state("bio_notified", load_json(NOTIFIED_FILE))        # {chat_id: [user_id, ...]}
 
 def get_warn_count(chat_id: int, user_id: int) -> int:
     return WARNS.get(str(chat_id), {}).get(str(user_id), 0)
@@ -46,6 +47,7 @@ def add_warn(chat_id: int, user_id: int) -> int:
         WARNS[chat_key] = {}
     WARNS[chat_key][user_key] = WARNS[chat_key].get(user_key, 0) + 1
     save_json(WARN_DATA_FILE, WARNS)
+    save_state("bio_warns", WARNS)
     return WARNS[chat_key][user_key]
 
 def reset_warn(chat_id: int, user_id: int):
@@ -68,6 +70,7 @@ def mark_notified(chat_id: int, user_id: int):
     if user_key not in NOTIFIED[chat_key]:
         NOTIFIED[chat_key].append(user_key)
         save_json(NOTIFIED_FILE, NOTIFIED)
+        save_state("bio_notified", NOTIFIED)
 
 async def is_user_admin(client: Client, chat_id: int, user_id: int) -> bool:
     try:
