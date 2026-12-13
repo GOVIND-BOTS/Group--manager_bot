@@ -99,12 +99,20 @@ HELP_HEADER = (
     "✦ Commands are organized across multiple pages."
 )
 HELP_CATEGORIES = {
+    "general": ("🍃 GENERAL & GROUP SETUP", [
+        ("/start", "Open the welcome panel. The bot greets you with a clickable mention and shows the main navigation buttons."),
+        ("/help", "Open the interactive category-based command guide."),
+        ("/commands", "Alias of /help."),
+        ("/owner", "Show the GOVIND BOTS ICC OWNER panel and owner profile link."),
+        ("/id", "Show your Telegram user ID and the current chat ID. Reply to a member to inspect their ID."),
+        ("/settings", "Open the per-group interactive settings dashboard. Only group administrators can change settings."),
+        ("/config", "Alias of /settings."),
+    ]),
     "moderation": ("🛡 MODERATION", [
         ("/ban", "Reply to a member or use /ban @username [reason]. Removes the user from this group."),
         ("/unban", "Use /unban @username or reply to a user to remove their group ban."),
         ("/mute", "Reply to a user or use /mute @username. Restricts their messages and media."),
         ("/unmute", "Restores message permissions for a muted member."),
-        ("/id", "Shows your Telegram user ID and the current chat ID. Reply to a member to see their ID."),
     ]),
     "global": ("🌍 GLOBAL MODERATION", [
         ("/gban", "Adds a user to the bot's global-ban list and bans them in this group. The list is enforced in groups where the bot is present."),
