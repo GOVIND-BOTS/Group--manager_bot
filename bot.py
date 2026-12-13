@@ -91,10 +91,10 @@ def _valid_button_url(value):
 
 
 HELP_HEADER = (
-    "🍃 ˹TEAM ICC MANAGER BOT˼ — 𝐂ᴏᴍᴍᴀɴᴅ 𝐇ᴇʟᴘ\\n\\n"
-    "👇 𝐒ᴇʟᴇᴄᴛ 𝐀 𝐂ᴀᴛᴇɢᴏʀʏ 𝐁ᴇʟᴏᴡ.\\n"
-    "𝐎ᴘᴇɴ 𝐀 𝐂ᴀᴛᴇɢᴏʀʏ, 𝐓ʜᴇɴ 𝐒ᴇʟᴇᴄᴛ 𝐀 𝐂ᴏᴍᴍᴀɴᴅ 𝐅ᴏʀ 𝐅ᴜʟʟ 𝐇ᴇʟᴘ.\\n"
-    "━━━━━━━━━━━━━━━━━━━━━━\\n"
+    "🍃 ˹TEAM ICC MANAGER BOT˼ — 𝐂ᴏᴍᴍᴀɴᴅ 𝐇ᴇʟᴘ\n\n"
+    "👇 𝐒ᴇʟᴇᴄᴛ 𝐀 𝐂ᴀᴛᴇɢᴏʀʏ 𝐁ᴇʟᴏᴡ.\n"
+    "𝐎ᴘᴇɴ 𝐀 𝐂ᴀᴛᴇɢᴏʀʏ, 𝐓ʜᴇɴ 𝐒ᴇʟᴇᴄᴛ 𝐀 𝐂ᴏᴍᴍᴀɴᴅ 𝐅ᴏʀ 𝐅ᴜʟʟ 𝐇ᴇʟᴘ.\n"
+    "━━━━━━━━━━━━━━━━━━━━━━\n"
     "✦ Commands are organized across multiple pages."
 )
 HELP_CATEGORIES = {
@@ -144,9 +144,23 @@ def help_main_keyboard():
         ])
     rows.append([InlineKeyboardButton("🔐 BOT PERMISSIONS", callback_data="iccperm:show")])
     rows.append([
-        InlineKeyboardButton("⚙️ GROUP SETTINGS", callback_data="gm:home:0"),
-        InlineKeyboardButton("👑 OWNER", url=OWNER_URL) if _valid_button_url(OWNER_URL) else InlineKeyboardButton("👑 OWNER", callback_data="icchelp:home"),
+        InlineKeyboardButton("📋 GROUP SETTINGS GUIDE", callback_data="icchelp:cat:protection"),
+        InlineKeyboardButton("👑 OWNER", url=OWNER_URL) if _valid_button_url(OWNER_URL) else InlineKeyboardButton("🏠 HOME", callback_data="icchelp:home"),
     ])
+    return InlineKeyboardMarkup(rows)
+
+
+def start_keyboard(chat_id):
+    rows = [
+        [InlineKeyboardButton("📚 HELP & COMMANDS", callback_data="icchelp:home")],
+        [InlineKeyboardButton("🔐 REQUIRED PERMISSIONS", callback_data="iccperm:show")],
+    ]
+    owner_url = _valid_button_url(OWNER_URL)
+    add_url = _valid_button_url(f"https://t.me/{BOT_USERNAME}?startgroup=true") if BOT_USERNAME else None
+    if owner_url:
+        rows.append([InlineKeyboardButton("👑 GOVIND BOTS ICC OWNER", url=owner_url)])
+    if add_url:
+        rows.append([InlineKeyboardButton("➕ ADD TO YOUR GROUP", url=add_url)])
     return InlineKeyboardMarkup(rows)
 
 
@@ -319,95 +333,23 @@ async def unmute_user(chat_id, user_id):
 async def start_handler(_, message):
     name = message.from_user.first_name if message.from_user else "there"
     text = (
-        f"👋 Hello {name}!\n\\n"
+        f"👋 Hello {name}!\n\n"
         "🍃 ˹TEAM ICC MANAGER BOT˼\n"
         "Your all-in-one group management assistant.\nAdd me to your group, promote me as admin, and manage your community with interactive controls.\n\n"
         "Commands: `/ban`, `/unban`, `/mute`, `/unmute`, "
         "`/gban`, `/ungban`, `/gmute`, `/ungmute`"
     )
-    await reply_with_safe_buttons(message, text, message.chat.id, "start_image.jpg.png")
+    await reply_with_safe_buttons(message, text, message.chat.id, "start_image.jpg.png", start_keyboard(message.chat.id))
 
 
 @app.on_message(filters.command(["help", "commands"]))
 async def help_handler(_, message):
-    text = (
-        "🍃 ˹TEAM ICC MANAGER BOT˼ — 𝐂ᴏᴍᴍᴀɴᴅ 𝐇ᴇʟᴘ\n\n👇 𝐒ᴇʟᴇᴄᴛ 𝐀 𝐂ᴀᴛᴇɢᴏʀʏ 𝐁ᴇʟᴏᴡ.\n𝐎ᴘᴇɴ 𝐀 𝐂ᴀᴛᴇɢᴏʀʏ, 𝐓ʜᴇɴ 𝐒ᴇʟᴇᴄᴛ 𝐀 𝐂ᴏᴍᴍᴀɴᴅ 𝐅ᴏʀ 𝐅ᴜʟʟ 𝐇ᴇʟᴘ.\n━━━━━━━━━━━━━━━━━━━━━━\n✦ Commands are organized across multiple pages.\n"
-        "`/ban` - User ko group se ban karein\\n"
-        "`/unban` - Group ban remove karein\\n"
-        "`/mute` - User ko mute karein\\n"
-        "`/unmute` - User ka mute remove karein\\n"
-        "`/gban` - Global ban list mein add karein\\n"
-        "`/ungban` - Global ban list se remove karein\\n"
-        "`/gmute` - Global mute list mein add karein\\n"
-        "`/ungmute` - Global mute list se remove karein\\n"
-        "`/id` - User aur chat ID dekhein\\n"
-        "`/settings` - Group Help-style interactive settings\\n\\n"
-        "User ke message par reply karein ya @username dein.\\n\\n"
-        "**Bio Link Protection:**\\n"
-        "`/scanbio` - Group ke members scan karke bio link walo ko 1 baar notify kare\\n"
-        "`/resetbiowarn` - Kisi user ke bio warns reset kare (reply karke)"
+    await reply_with_safe_buttons(
+        message,
+        HELP_HEADER,
+        image_name="help_image.jpg.png",
+        markup_override=help_main_keyboard(),
     )
-    await reply_with_safe_buttons(message, text, image_name="help_image.jpg.png", markup_override=help_main_keyboard())
-
-
-@app.on_callback_query(filters.regex(r"^icchelp:"))
-async def help_callback(_, query):
-    parts = query.data.split(":")
-    action = parts[1]
-    if action == "home":
-        await query.message.edit_caption(
-            caption=HELP_HEADER,
-            reply_markup=help_main_keyboard(),
-        )
-    elif action == "cat":
-        category = parts[2]
-        if category not in HELP_CATEGORIES:
-            return await query.answer("Unknown category.", show_alert=True)
-        title, entries = HELP_CATEGORIES[category]
-        rows = [[InlineKeyboardButton(label, callback_data=f"icchelp:cmd:{category}:{i}")]
-                for i, (label, _) in enumerate(entries)]
-        rows.append([InlineKeyboardButton("⬅️ Back", callback_data="icchelp:home")])
-        await query.message.edit_caption(
-            caption=f"<b>{title}</b>\\n\\nSelect a command for full help.",
-            parse_mode=ParseMode.HTML,
-            reply_markup=InlineKeyboardMarkup(rows),
-        )
-    elif action == "cmd":
-        category, index = parts[2], int(parts[3])
-        entries = HELP_CATEGORIES.get(category, (None, []))[1]
-        if index < 0 or index >= len(entries):
-            return await query.answer("Command not found.", show_alert=True)
-        label, description = entries[index]
-        await query.message.edit_caption(
-            caption=f"<b>{label}</b>\\n\\n{description}",
-            parse_mode=ParseMode.HTML,
-            reply_markup=InlineKeyboardMarkup([
-                [InlineKeyboardButton("⬅️ Commands", callback_data=f"icchelp:cat:{category}")],
-                [InlineKeyboardButton("🏠 Help Categories", callback_data="icchelp:home")],
-            ]),
-        )
-    await query.answer()
-
-
-@app.on_callback_query(filters.regex(r"^iccperm:"))
-async def permission_callback(_, query):
-    text = (
-        "<b>🤖 BOT ADMIN PERMISSIONS</b>\\n\\n"
-        "Promote Team ICC Manager Bot to administrator and enable:\\n"
-        "• Delete Messages — anti-spam and cleanup\\n"
-        "• Ban Users — ban, unban and bio-link enforcement\\n"
-        "• Restrict Members — mute and anti-flood\\n"
-        "• Invite Users — optional, for invite management\\n\\n"
-        "For link/anti-spam scanning, disable Group Privacy via @BotFather."
-    )
-    await query.message.edit_caption(
-        caption=text,
-        parse_mode=ParseMode.HTML,
-        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Back to Help", callback_data="icchelp:home")]]),
-    )
-    await query.answer()
-
-
 
 
 @app.on_message(filters.command("owner"))
@@ -416,19 +358,19 @@ async def owner_handler(_, message):
     owner_url = _valid_button_url(OWNER_URL)
     owner_line = f'<a href="{owner_url}">{owner_name}</a>' if owner_url else owner_name
     text = (
-        "👑 <b>TEAM ICC | GOVIND BOTS ICC OWNER</b>\\n\\n"
-        f"👤 <b>Owner:</b> {owner_line}\\n"
-        f"🆔 <b>Owner ID:</b> <code>{OWNER_ID}</code>\\n"
+        "👑 <b>TEAM ICC | GOVIND BOTS ICC OWNER</b>\n\n"
+        f"👤 <b>Owner:</b> {owner_line}\n"
+        f"🆔 <b>Owner ID:</b> <code>{OWNER_ID}</code>\n"
         "💙 <b>Powered by GOVIND BOTS</b>"
     )
     image_path = Path("assets") / "owner_image.jpg.png"
     if image_path.is_file():
         try:
-            await message.reply_photo(str(image_path), caption=text, parse_mode=ParseMode.HTML)
+            await message.reply_photo(str(image_path), caption=text, parse_mode=ParseMode.HTML, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("👤 OWNER PROFILE", url=owner_url)]]) if owner_url else None)
             return
         except (OSError, RPCError):
             pass
-    await message.reply_text(text, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+    await message.reply_text(text, parse_mode=ParseMode.HTML, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("👤 OWNER PROFILE", url=owner_url)]]) if owner_url else None, disable_web_page_preview=True)
 
 
 @app.on_message(filters.command([
