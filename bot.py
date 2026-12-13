@@ -334,20 +334,20 @@ async def unmute_user(chat_id, user_id):
 async def start_handler(_, message):
     name = message.from_user.first_name if message.from_user else "there"
     text = (
-        f"👋 Hello {name}!\n\n"
+        f"👋 <a href=\"tg://user?id={message.from_user.id}\">{name}</a>!\n\n"
         "🍃 ˹TEAM ICC MANAGER BOT˼\n"
         "Your all-in-one group management assistant.\nAdd me to your group, promote me as admin, and manage your community with interactive controls.\n\n"
         "Commands: `/ban`, `/unban`, `/mute`, `/unmute`, "
         "`/gban`, `/ungban`, `/gmute`, `/ungmute`"
     )
-    await reply_with_safe_buttons(message, text, message.chat.id, "start_image.jpg.png", start_keyboard(message.chat.id))
+    await reply_with_safe_buttons(message, stylize_text(text), message.chat.id, "start_image.jpg.png", start_keyboard(message.chat.id))
 
 
 @app.on_message(filters.command(["help", "commands"]))
 async def help_handler(_, message):
     await reply_with_safe_buttons(
         message,
-        HELP_HEADER,
+        f"{message.from_user.mention if message.from_user else ''}\n\n{HELP_HEADER}",
         image_name="help_image.jpg.png",
         markup_override=help_main_keyboard(),
     )
@@ -373,7 +373,7 @@ async def help_callback(_, query):
         ]
         rows.append([styled_button("⬅️ BACK TO CATEGORIES", callback_data="icchelp:home")])
         await query.message.edit_caption(
-            caption=f"<b>{title}</b>\n\nSelect a command for full help.",
+            caption=stylize_text(f"<b>{title}</b>\n\nSelect a command for full help."),
             parse_mode=ParseMode.HTML,
             reply_markup=InlineKeyboardMarkup(rows),
         )
@@ -384,7 +384,7 @@ async def help_callback(_, query):
             return await query.answer("Command not found.", show_alert=True)
         label, description = entries[index]
         await query.message.edit_caption(
-            caption=f"<b>{label}</b>\n\n{description}",
+            caption=stylize_text(f"<b>{label}</b>\n\n{description}"),
             parse_mode=ParseMode.HTML,
             reply_markup=InlineKeyboardMarkup([
                 [styled_button("⬅️ BACK TO COMMANDS", callback_data=f"icchelp:cat:{category}")],
@@ -406,7 +406,7 @@ async def permission_callback(_, query):
         "For link/anti-spam scanning, disable Group Privacy via @BotFather."
     )
     await query.message.edit_caption(
-        caption=text,
+        caption=stylize_text(text),
         parse_mode=ParseMode.HTML,
         reply_markup=InlineKeyboardMarkup([[styled_button("⬅️ BACK TO HELP", callback_data="icchelp:home")]]),
     )
@@ -427,7 +427,7 @@ async def owner_handler(_, message):
     image_path = Path("assets") / "owner_image.jpg.png"
     if image_path.is_file():
         try:
-            await message.reply_photo(str(image_path), caption=text, parse_mode=ParseMode.HTML, reply_markup=InlineKeyboardMarkup([[styled_button("👤 OWNER PROFILE", url=owner_url)]]) if owner_url else None)
+            await message.reply_photo(str(image_path), caption=stylize_text(text), parse_mode=ParseMode.HTML, reply_markup=InlineKeyboardMarkup([[styled_button("👤 OWNER PROFILE", url=owner_url)]]) if owner_url else None)
             return
         except (OSError, RPCError):
             pass
