@@ -1,0 +1,291 @@
+import asyncio
+import json
+import logging
+import re
+import time
+from collections import defaultdict, deque
+from pathlib import Path
+
+from pyrogram import filters
+from pyrogram.enums import ChatMemberStatus
+from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, ChatPermissions
+from pyrogram.errors import RPCError
+
+LOGGER = logging.getLogger(__name__)
+STORE = Path("group_settings.json")
+_CACHE = {}
+_FLOOD = defaultdict(deque)
+_REPEAT = defaultdict(lambda: deque())
+
+# Group Help-inspired categories. Every toggle is stored separately per group.
+CATEGORIES = {
+    "regulation": ("📜 Regulation", [
+        ("delete_commands", "Delete commands"),
+        ("lock_forward", "Forwarded messages"),
+        ("lock_polls", "Polls"),
+        ("lock_contacts", "Contacts"),
+        ("lock_location", "Locations"),
+        ("lock_service", "Join/leave notices"),
+    ]),
+    "antispam": ("📨 Anti-Spam", [
+        ("anti_spam", "Repeated messages"),
+        ("anti_flood", "Message flooding"),
+        ("anti_bot", "New bot accounts"),
+    ]),
+    "welcome": ("💬 Welcome", [("welcome", "Welcome messages")]),
+    "antiflood": ("🌊 Anti-Flood", [("anti_flood", "Flood protection")]),
+    "goodbye": ("👋 Goodbye", [("goodbye", "Goodbye messages")]),
+    "alphabets": ("🔤 Alphabets", [("anti_caps", "Excessive CAPS")]),
+    "captcha": ("🧩 Captcha", [("captcha", "New member verification")]),
+    "checks": ("🧹 Checks", [
+        ("check_links", "Telegram links in bio"),
+        ("anti_spam", "Repeated messages"),
+    ]),
+    "admin": ("🆘 @Admin", [("admin_alert", "Admin alert replies")]),
+    "blocks": ("🔒 Blocks", [
+        ("lock_links", "Links"),
+        ("lock_forward", "Forwarded messages"),
+        ("lock_polls", "Polls"),
+    ]),
+    "media": ("📸 Media", [
+        ("block_photos", "Photos"),
+        ("block_videos", "Videos"),
+        ("block_stickers", "Stickers"),
+        ("block_gifs", "GIFs"),
+        ("block_voice", "Voice messages"),
+        ("block_documents", "Documents"),
+    ]),
+    "porn": ("🔞 Porn", [("block_adult_links", "Adult-site links")]),
+    "warns": ("❗ Warns", [("warn_enabled", "Warning system")]),
+    "night": ("🌙 Night", [("night_mode", "Night mode")]),
+    "tag": ("🔔 Tag", [("tag_protection", "Mass-mention protection")]),
+    "link": ("🔗 Link", [
+        ("lock_links", "Block links"),
+        ("allow_group_links", "Allow Telegram group links"),
+    ]),
+    "guardian": ("🛡 Guardian Bot", [("guardian", "Guardian protection")]),
+    "approval": ("📬 Approval mode", [("approval_mode", "Approve new members")]),
+    "deleting": ("🗑 Deleting Messages", [
+        ("delete_commands", "Delete commands"),
+        ("delete_service", "Delete service messages"),
+    ]),
+    "lang": ("🇬🇧 Language", [("language_english", "English")]),
+    "other": ("▶️ Other", [
+        ("anti_caps", "Anti-CAPS"),
+        ("anti_bot", "Block newly added bots"),
+    ]),
+}
+
+def _load():
+    try:
+        value = json.loads(STORE.read_text(encoding="utf-8"))
+        return value if isinstance(value, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+_CACHE = _load()
+
+def _save():
+    temp = STORE.with_suffix(".tmp")
+    temp.write_text(json.dumps(_CACHE, ensure_ascii=False, indent=2), encoding="utf-8")
+    temp.replace(STORE)
+
+def enabled(chat_id, key):
+    return bool(_CACHE.get(str(chat_id), {}).get(key, False))
+
+def _set(chat_id, key, value):
+    _CACHE.setdefault(str(chat_id), {})[key] = bool(value)
+    _save()
+
+async def _is_admin(client, chat_id, user_id):
+    try:
+        member = await client.get_chat_member(chat_id, user_id)
+        return member.status in (ChatMemberStatus.OWNER, ChatMemberStatus.ADMINISTRATOR)
+    except RPCError:
+        return False
+
+def _main_keyboard(chat_id):
+    names = list(CATEGORIES.items())
+    rows = []
+    for i in range(0, len(names), 2):
+        row = []
+        for key, (label, _) in names[i:i+2]:
+            row.append(InlineKeyboardButton(label, callback_data=f"gm:cat:{key}:{chat_id}"))
+        rows.append(row)
+    rows.append([
+        InlineKeyboardButton("🔄 Refresh", callback_data=f"gm:home:{chat_id}"),
+        InlineKeyboardButton("✖ Close", callback_data=f"gm:close:{chat_id}"),
+    ])
+    return InlineKeyboardMarkup(rows)
+
+def _category_keyboard(chat_id, category):
+    _, items = CATEGORIES[category]
+    rows = []
+    for key, label in items:
+        state = enabled(chat_id, key)
+        rows.append([InlineKeyboardButton(
+            f"{'🟢' if state else '⚪'} {label}: {'ON' if state else 'OFF'}",
+            callback_data=f"gm:toggle:{category}:{key}:{chat_id}",
+        )])
+    rows.append([
+        InlineKeyboardButton("⬅ Back to Settings", callback_data=f"gm:home:{chat_id}"),
+        InlineKeyboardButton("✖ Close", callback_data=f"gm:close:{chat_id}"),
+    ])
+    return InlineKeyboardMarkup(rows)
+
+def _settings_text(chat_id):
+    return (
+        "⚙️ <b>GROUP SETTINGS</b>\n"
+        f"Group ID: <code>{chat_id}</code>\n\n"
+        "Select one of the settings that you want to change.\n"
+        "<i>Each setting is saved separately for this group.</i>"
+    )
+
+def register_settings_handlers(app):
+    @app.on_message(filters.command(["settings", "config"]) & filters.group)
+    async def settings_command(client, message):
+        if not message.from_user or not await _is_admin(client, message.chat.id, message.from_user.id):
+            return await message.reply_text("❌ Only group admins can open settings.")
+        await message.reply_text(
+            _settings_text(message.chat.id),
+            reply_markup=_main_keyboard(message.chat.id),
+        )
+
+    @app.on_callback_query(filters.regex(r"^gm:"))
+    async def settings_callback(client, query):
+        try:
+            parts = query.data.split(":")
+            action = parts[1]
+            chat_id = int(parts[-1])
+            if query.message.chat.id != chat_id:
+                return await query.answer("This settings panel belongs to another group.", show_alert=True)
+            if not query.from_user or not await _is_admin(client, chat_id, query.from_user.id):
+                return await query.answer("Only group admins can change settings.", show_alert=True)
+
+            if action == "close":
+                await query.message.delete()
+                return await query.answer("Settings closed.")
+            if action == "home":
+                await query.message.edit_text(_settings_text(chat_id), reply_markup=_main_keyboard(chat_id))
+                return await query.answer()
+            if action == "cat":
+                category = parts[2]
+                if category not in CATEGORIES:
+                    return await query.answer("Unknown settings category.", show_alert=True)
+                await query.message.edit_text(
+                    f"⚙️ <b>{CATEGORIES[category][0]}</b>\n\nTap a setting to turn it ON or OFF.",
+                    reply_markup=_category_keyboard(chat_id, category),
+                )
+                return await query.answer()
+            if action == "toggle":
+                category, key = parts[2], parts[3]
+                if category not in CATEGORIES or key not in {x[0] for x in CATEGORIES[category][1]}:
+                    return await query.answer("Invalid setting.", show_alert=True)
+                _set(chat_id, key, not enabled(chat_id, key))
+                await query.message.edit_reply_markup(_category_keyboard(chat_id, category))
+                return await query.answer(f"{key.replace('_', ' ').title()}: {'ON' if enabled(chat_id, key) else 'OFF'}")
+        except Exception:
+            LOGGER.exception("Group settings callback failed")
+            await query.answer("Unable to update settings. Please try again.", show_alert=True)
+
+    @app.on_message(filters.group & ~filters.service, group=10)
+    async def enforce_group_settings(client, message):
+        user = message.from_user
+        if not user:
+            return
+        chat_id = message.chat.id
+        if await _is_admin(client, chat_id, user.id):
+            return
+
+        text = message.text or message.caption or ""
+        now = time.monotonic()
+        key = (chat_id, user.id)
+
+        if enabled(chat_id, "delete_commands") and message.text and message.text.startswith("/"):
+            try: await message.delete()
+            except RPCError: pass
+
+        if enabled(chat_id, "lock_forward") and (message.forward_date or message.forward_from or message.forward_from_chat):
+            try: await message.delete()
+            except RPCError: pass
+            return
+
+        if enabled(chat_id, "lock_polls") and message.poll:
+            try: await message.delete()
+            except RPCError: pass
+            return
+
+        media_key = None
+        if message.photo: media_key = "block_photos"
+        elif message.video: media_key = "block_videos"
+        elif message.sticker: media_key = "block_stickers"
+        elif message.animation: media_key = "block_gifs"
+        elif message.voice or message.audio: media_key = "block_voice"
+        elif message.document: media_key = "block_documents"
+        if media_key and enabled(chat_id, media_key):
+            try: await message.delete()
+            except RPCError: pass
+            return
+
+        if text and enabled(chat_id, "lock_links") and re.search(r"(https?://|www\.|t\.me/|telegram\.me/)", text, re.I):
+            if not (enabled(chat_id, "allow_group_links") and re.search(r"(t\.me/|telegram\.me/)", text, re.I)):
+                try: await message.delete()
+                except RPCError: pass
+                return
+
+        if text and enabled(chat_id, "anti_caps"):
+            letters = [x for x in text if x.isalpha()]
+            if len(letters) > 12 and sum(x.isupper() for x in letters) / len(letters) > .75:
+                try: await message.delete()
+                except RPCError: pass
+                return
+
+        if enabled(chat_id, "anti_flood"):
+            bucket = _FLOOD[key]
+            bucket.append(now)
+            while bucket and now - bucket[0] > 5: bucket.popleft()
+            if len(bucket) >= 6:
+                try:
+                    await message.delete()
+                    await client.restrict_chat_member(
+                        chat_id, user.id,
+                        ChatPermissions(can_send_messages=False),
+                        until_date=int(time.time()) + 60,
+                    )
+                    await client.send_message(chat_id, f"🌊 {user.mention} muted for 1 minute (flood protection).")
+                except RPCError:
+                    pass
+                bucket.clear()
+                return
+
+        if text and enabled(chat_id, "anti_spam"):
+            bucket = _REPEAT[key]
+            bucket.append((now, text.casefold()))
+            while bucket and now - bucket[0][0] > 10: bucket.popleft()
+            if sum(1 for _, item in bucket if item == text.casefold()) >= 4:
+                try: await message.delete()
+                except RPCError: pass
+
+    @app.on_message(filters.new_chat_members, group=11)
+    async def welcome_new_members(client, message):
+        if not enabled(message.chat.id, "welcome"):
+            return
+        for user in message.new_chat_members:
+            if user.is_bot:
+                continue
+            try:
+                await message.reply_text(
+                    f"👋 Welcome {user.mention} to <b>{message.chat.title}</b>!",
+                )
+            except RPCError:
+                pass
+
+    @app.on_message(filters.left_chat_member, group=11)
+    async def goodbye_member(client, message):
+        user = message.left_chat_member
+        if not user or not enabled(message.chat.id, "goodbye"):
+            return
+        try:
+            await message.reply_text(f"👋 Goodbye {user.mention}!")
+        except RPCError:
+            pass
