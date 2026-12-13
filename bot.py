@@ -372,7 +372,7 @@ async def help_callback(_, query):
         ]
         rows.append([InlineKeyboardButton("⬅️ BACK TO CATEGORIES", callback_data="icchelp:home")])
         await query.message.edit_caption(
-            caption=f"<b>{title}</b>\\n\\nSelect a command for full help.",
+            caption=f"<b>{title}</b>\n\nSelect a command for full help.",
             parse_mode=ParseMode.HTML,
             reply_markup=InlineKeyboardMarkup(rows),
         )
@@ -383,7 +383,7 @@ async def help_callback(_, query):
             return await query.answer("Command not found.", show_alert=True)
         label, description = entries[index]
         await query.message.edit_caption(
-            caption=f"<b>{label}</b>\\n\\n{description}",
+            caption=f"<b>{label}</b>\n\n{description}",
             parse_mode=ParseMode.HTML,
             reply_markup=InlineKeyboardMarkup([
                 [InlineKeyboardButton("⬅️ BACK TO COMMANDS", callback_data=f"icchelp:cat:{category}")],
@@ -396,12 +396,12 @@ async def help_callback(_, query):
 @app.on_callback_query(filters.regex(r"^iccperm:"))
 async def permission_callback(_, query):
     text = (
-        "<b>🤖 BOT ADMIN PERMISSIONS</b>\\n\\n"
-        "Promote Team ICC Manager Bot to administrator and enable:\\n"
-        "• Delete Messages — anti-spam and cleanup\\n"
-        "• Ban Users — ban, unban and bio-link enforcement\\n"
-        "• Restrict Members — mute and anti-flood\\n"
-        "• Invite Users — optional, only if you use invite management\\n\\n"
+        "<b>🤖 BOT ADMIN PERMISSIONS</b>\n\n"
+        "Promote Team ICC Manager Bot to administrator and enable:\n"
+        "• Delete Messages — anti-spam and cleanup\n"
+        "• Ban Users — ban, unban and bio-link enforcement\n"
+        "• Restrict Members — mute and anti-flood\n"
+        "• Invite Users — optional, only if you use invite management\n\n"
         "For link/anti-spam scanning, disable Group Privacy via @BotFather."
     )
     await query.message.edit_caption(
