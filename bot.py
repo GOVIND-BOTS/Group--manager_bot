@@ -106,6 +106,10 @@ HELP_HEADER = (
 )
 HELP_CATEGORIES = {
     "general": ("🍃 GENERAL & GROUP SETUP", [
+        ("/clone", "Open the personal bot clone setup guide. Create your own bot with @BotFather, then register it privately with /addclone TOKEN."),
+        ("/addclone", "Verify and start your personal bot. Send /addclone TOKEN in private; the token message is deleted and stored encrypted."),
+        ("/myclones", "List your own personal bots and their running status."),
+        ("/stopclone", "Stop and remove one of your personal bots using /stopclone BOT_ID."),
         ("/start", "Open the welcome panel. The bot greets you with a clickable mention and shows the main navigation buttons."),
         ("/help", "Open the interactive category-based command guide."),
         ("/commands", "Alias of /help."),
@@ -392,6 +396,7 @@ async def help_handler(_, message):
 
 async def edit_panel(query, *, caption, parse_mode=None, reply_markup=None):
     """Edit photo captions or ordinary text messages with the same callback UI."""
+    caption = stylize_text(caption)
     if query.message.photo or query.message.video or query.message.document or query.message.animation:
         return await query.message.edit_caption(
             caption=caption, parse_mode=parse_mode, reply_markup=reply_markup
@@ -790,7 +795,7 @@ async def bot_added_setup_guide(_, message):
         "Use /help for the command guide. Settings are saved per group."
     )
     try:
-        await message.reply_text(text, parse_mode=ParseMode.HTML,
+        await message.reply_text(stylize_text(text), parse_mode=ParseMode.HTML,
             reply_markup=InlineKeyboardMarkup([
                 [styled_button("🔐 REQUIRED PERMISSIONS", callback_data="iccperm:show", style="success")],
                 [styled_button("⚙️ HOW TO USE SETTINGS", callback_data="icchelp:guide", style="primary")],
