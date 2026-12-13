@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import contextmanager
 import os
 import re
 import sqlite3
@@ -22,19 +23,27 @@ MAX_TOTAL_CLONES = max(1, int(os.getenv("MAX_TOTAL_CLONES", "10")))
 MAX_USER_CLONES = 3
 
 
+@contextmanager
 def _db():
     conn = sqlite3.connect(DB_PATH)
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS clones (
-            bot_id INTEGER PRIMARY KEY,
-            owner_id INTEGER NOT NULL,
-            username TEXT NOT NULL,
-            encrypted_token BLOB NOT NULL,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-    conn.commit()
-    return conn
+    try:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS clones (
+                bot_id INTEGER PRIMARY KEY,
+                owner_id INTEGER NOT NULL,
+                username TEXT NOT NULL,
+                encrypted_token BLOB NOT NULL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        conn.commit()
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def _cipher():
