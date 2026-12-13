@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from pathlib import Path
 from datetime import datetime, timezone
 
-from pyrogram import Client, filters
+from pyrogram import Client, filters, idle
 from pyrogram.types import InlineKeyboardMarkup, ChatPermissions
 from pyrogram.enums import ChatMemberStatus, ParseMode
 from pyrogram.errors import ChatAdminRequired, UserAdminInvalid, RPCError, ButtonUrlInvalid
@@ -35,8 +35,12 @@ GROUP_URL = os.getenv("GROUP_URL", "https://t.me/yourgroup")
 CHANNEL_URL = os.getenv("CHANNEL_URL", "https://t.me/yourchannel")
 BOT_USERNAME = os.getenv("BOT_USERNAME", "").lstrip("@")
 
-DATA_FILE = Path("moderation_data.json")
-WARN_DATA_FILE = Path("warn_data.json")
+DATA_DIR = Path(os.getenv("BOT_DATA_DIR", "."))
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+INSTANCE_ID = re.sub(r"[^A-Za-z0-9_-]", "_", os.getenv("BOT_INSTANCE_ID", "main"))
+IS_CLONE = os.getenv("BOT_IS_CLONE", "0") == "1"
+DATA_FILE = DATA_DIR / f"moderation_data_{INSTANCE_ID}.json"
+WARN_DATA_FILE = DATA_DIR / f"warn_data_{INSTANCE_ID}.json"
 
 if not all([API_ID, API_HASH, BOT_TOKEN, OWNER_ID]):
     raise RuntimeError(
@@ -111,6 +115,11 @@ HELP_CATEGORIES = {
         ("/config", "Alias of /settings."),
     ]),
     "moderation": ("🛡 MODERATION", [
+        ("/warn", "Add a warning to a member. Warnings expire after the configured duration; reaching the limit triggers a ban."),
+        ("/unwarn", "Remove the most recent active warning from a member."),
+        ("/warns", "Show a member's active warning count."),
+        ("/setwarnlimit", "Set the number of warnings before the limit action. Example: /setwarnlimit 3."),
+        ("/setwarnduration", "Set warning expiry. Example: /setwarnduration 7d (30m, 12h, 7d, 2w)."),
         ("/ban", "Reply to a member or use /ban @username [reason]. Removes the user from this group."),
         ("/unban", "Use /unban @username or reply to a user to remove their group ban."),
         ("/mute", "Reply to a user or use /mute @username. Restricts their messages and media."),
@@ -134,6 +143,10 @@ HELP_CATEGORIES = {
         ("Bio enforcement", "The Checks → Telegram links in bio switch controls live bio-link warning enforcement. The configured warning limit is 6."),
     ]),
     "welcome": ("👋 WELCOME & CLEANUP", [
+        ("/welcome", "Open the welcome customization guide."),
+        ("/setwelcome", "Set the welcome text. Supports {mention}, {name} and {chat}."),
+        ("/setwelcomeimage", "Reply to a photo with this command to use it as the welcome image."),
+        ("/setwelcomebutton", "Add a URL button. Example: /setwelcomebutton Rules | https://example.com."),
         ("Welcome", "Open /settings → Welcome and switch Welcome messages ON or OFF."),
         ("Goodbye", "Open /settings → Goodbye and switch Goodbye messages ON or OFF."),
         ("Service cleanup", "Open /settings → Regulation or Deleting Messages to configure join/leave and service-message cleanup."),
@@ -801,12 +814,29 @@ async def id_handler(_, message):
         )
 
 
-# ==================== BIO LINK WARN REGISTER ====================
+# ==================== HANDLER REGISTRATION ====================
 register_bio_link_handlers(app)
 register_settings_handlers(app)
+if not IS_CLONE:
+    from clone_manager import register_clone_handlers, start_saved_clones, stop_all_clones
+    register_clone_handlers(app, API_ID, API_HASH)
+else:
+    start_saved_clones = stop_all_clones = None
 # ===============================================================
 
 
+async def run_bot():
+    await app.start()
+    try:
+        if not IS_CLONE:
+            await start_saved_clones()
+        print("Group Manager Bot is running...")
+        await idle()
+    finally:
+        if not IS_CLONE:
+            await stop_all_clones()
+        await app.stop()
+
+
 if __name__ == "__main__":
-    print("Group Manager Bot is running...")
-    app.run()
+    asyncio.run(run_bot())
