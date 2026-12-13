@@ -153,7 +153,7 @@ def _welcome_panel(chat_id):
         "• /setwelcomebutton Button name | https://example.com\n"
         "• /clearwelcomeimage\n"
         "• /clearwelcomebutton\n\n"
-        "Variables: {mention}, {name}, {chat}"
+        "Variables: {mention}, {name}, {username}, {id}, {chatname} (also {chat})"
     )
 
 
@@ -171,7 +171,7 @@ def _welcome_config_keyboard(chat_id):
 
 def _welcome_tip(action):
     tips = {
-        "message": "✏️ Set your welcome message with:\n/setwelcome Welcome {mention} to {chat}!\n\nVariables: {mention}, {name}, {chat}.",
+        "message": "✏️ Set your welcome message with:\n/setwelcome 💙 Welcome {mention} to {chatname}!\n\nVariables: {mention}, {name}, {username}, {id}, {chatname} (or {chat}).",
         "image": "🖼 Send a photo in this group, reply to that photo with /setwelcomeimage. Use /clearwelcomeimage to remove it.",
         "button": "➕ Add a URL button with:\n/addwelcomebutton Rules | https://example.com\n\nYou can add up to 6 buttons. Use /clearwelcomebutton to remove them all.",
         "clearimage": "To remove the saved welcome image, send /clearwelcomeimage in this group.",
@@ -485,7 +485,22 @@ def register_settings_handlers(app):
             try:
                 config = _welcome_config(message.chat.id)
                 template = config.get("text") or "👋 Welcome {mention} to {chat}!"
-                caption = template.replace("{mention}", user.mention).replace("{name}", user.first_name or "there").replace("{chat}", message.chat.title or "our group")
+                # Replace every documented welcome variable with the actual Telegram values.
+                import html
+                first_name = user.first_name or "there"
+                username = f"@{user.username}" if user.username else "No username"
+                chat_name = message.chat.title or "our group"
+                replacements = {
+                    "{mention}": user.mention,
+                    "{name}": html.escape(first_name),
+                    "{username}": html.escape(username),
+                    "{id}": str(user.id),
+                    "{chatname}": html.escape(chat_name),
+                    "{chat}": html.escape(chat_name),
+                }
+                caption = template
+                for placeholder, replacement in replacements.items():
+                    caption = caption.replace(placeholder, replacement)
                 photo = config.get("photo")
                 if photo:
                     await client.send_photo(message.chat.id, photo, caption=stylize_text(caption),
