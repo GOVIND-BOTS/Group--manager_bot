@@ -3,6 +3,7 @@ import json
 import logging
 import re
 import time
+from datetime import datetime, timedelta, timezone
 from collections import defaultdict, deque
 from pathlib import Path
 
@@ -214,6 +215,14 @@ def register_settings_handlers(app):
             try: await message.delete()
             except RPCError: pass
             return
+        if enabled(chat_id, "lock_contacts") and message.contact:
+            try: await message.delete()
+            except RPCError: pass
+            return
+        if enabled(chat_id, "lock_location") and (message.location or message.venue):
+            try: await message.delete()
+            except RPCError: pass
+            return
 
         media_key = None
         if message.photo: media_key = "block_photos"
@@ -250,7 +259,7 @@ def register_settings_handlers(app):
                     await client.restrict_chat_member(
                         chat_id, user.id,
                         ChatPermissions(can_send_messages=False),
-                        until_date=int(time.time()) + 60,
+                        until_date=datetime.now(timezone.utc) + timedelta(seconds=60),
                     )
                     await client.send_message(chat_id, f"🌊 {user.mention} muted for 1 minute (flood protection).")
                 except RPCError:
@@ -279,6 +288,27 @@ def register_settings_handlers(app):
                 )
             except RPCError:
                 pass
+
+    @app.on_message(filters.new_chat_members, group=12)
+    async def block_new_bots(client, message):
+        if not enabled(message.chat.id, "anti_bot"):
+            return
+        for user in message.new_chat_members:
+            if user.is_bot:
+                try:
+                    await client.ban_chat_member(message.chat.id, user.id)
+                    await client.send_message(message.chat.id, "🤖 Blocked newly added bot: " + user.mention)
+                except RPCError:
+                    pass
+
+    @app.on_message(filters.service, group=13)
+    async def clean_service_messages(client, message):
+        if not (enabled(message.chat.id, "delete_service") or enabled(message.chat.id, "lock_service")):
+            return
+        try:
+            await message.delete()
+        except RPCError:
+            pass
 
     @app.on_message(filters.left_chat_member, group=11)
     async def goodbye_member(client, message):
