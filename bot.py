@@ -15,7 +15,7 @@ from pathlib import Path
 
 from pyrogram import Client, filters
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, ChatPermissions
-from pyrogram.enums import ChatMemberStatus
+from pyrogram.enums import ChatMemberStatus, ParseMode
 from pyrogram.errors import ChatAdminRequired, UserAdminInvalid, RPCError, ButtonUrlInvalid
 
 # ==================== BIO LINK WARN IMPORT ====================
@@ -259,7 +259,7 @@ async def unmute_user(chat_id, user_id):
 async def start_handler(_, message):
     name = message.from_user.first_name if message.from_user else "there"
     text = (
-        f"👋 Hello {name}!\\n\\n"
+        f"👋 Hello {name}!\n\\n"
         "🤖 **Telegram Group Management Bot**\\n"
         "Mujhe apne group mein add karein aur admin rights dein.\\n\\n"
         "Commands: `/ban`, `/unban`, `/mute`, `/unmute`, "
@@ -304,7 +304,7 @@ async def owner_handler(_, message):
     image_path = Path("assets") / "owner_image.jpg"
     if image_path.is_file():
         try:
-            await message.reply_photo(str(image_path), caption=text, parse_mode="html")
+            await message.reply_photo(str(image_path), caption=text, parse_mode=ParseMode.HTML)
             return
         except (OSError, RPCError):
             pass
