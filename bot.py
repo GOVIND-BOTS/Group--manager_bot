@@ -640,19 +640,27 @@ _PENDING_PROMOTIONS = {}
 _PROMOTION_TTL = 600
 
 
+def _member_right(member, field):
+    """Read an administrator right across Pyrogram/PyrogramMod model layouts."""
+    direct = getattr(member, field, None)
+    privileges = getattr(member, "privileges", None)
+    nested = getattr(privileges, field, None)
+    # Some forks expose a direct property while others expose privileges.
+    # Treat either explicit True as granted; do not let a stale/empty direct
+    # property mask the nested ChatPrivileges value.
+    if direct is True or nested is True:
+        return True
+    if direct is False or nested is False:
+        return False
+    return None
+
+
 def _member_can_promote(member):
     if member.status == ChatMemberStatus.OWNER:
         return True
     if member.status != ChatMemberStatus.ADMINISTRATOR:
         return False
-
-    # PyrogramMod builds may expose administrator rights directly or
-    # through the ChatPrivileges object. Support both representations.
-    direct = getattr(member, "can_promote_members", None)
-    if direct is not None:
-        return bool(direct)
-    privileges = getattr(member, "privileges", None)
-    return bool(getattr(privileges, "can_promote_members", False))
+    return _member_right(member, "can_promote_members") is True
 
 
 async def _promotion_access(chat_id, user_id):
@@ -845,7 +853,46 @@ async def promote_callback(_, query):
             _PENDING_PROMOTIONS.pop(token, None)
             return await query.answer("The target is already an administrator.", show_alert=True)
 
-        privileges = ChatPrivileges(**pending["selected"])
+        # Telegram only lets an administrator grant rights that the bot
+        # itself is allowed to delegate. Check the bot's live rights before
+        # sending channels.EditAdmin, so the panel cannot request impossible
+        # permissions and return an opaque RIGHT_FORBIDDEN error.
+        try:
+            bot_user = await app.get_me()
+            bot_member = await app.get_chat_member(pending["chat_id"], bot_user.id)
+        except RPCError as error:
+            return await query.answer(
+                f"Cannot verify bot admin rights ({error.__class__.__name__}).",
+                show_alert=True,
+            )
+
+        if bot_member.status != ChatMemberStatus.OWNER:
+            missing_rights = []
+            for field, label in PROMOTE_RIGHTS:
+                if not pending["selected"].get(field):
+                    continue
+                # is_anonymous is an admin identity setting, not a delegated
+                # moderation capability; Telegram handles it separately.
+                if field == "is_anonymous":
+                    continue
+                actual = _member_right(bot_member, field)
+                if actual is False:
+                    missing_rights.append(label)
+            if missing_rights:
+                return await query.answer(
+                    "Bot cannot grant these rights because it does not have them: "
+                    + ", ".join(missing_rights[:5])
+                    + ". Update the bot's admin rights, then run /promote again.",
+                    show_alert=True,
+                )
+
+        try:
+            privileges = ChatPrivileges(**pending["selected"])
+        except (TypeError, ValueError) as error:
+            return await query.answer(
+                f"Invalid admin-rights selection: {error.__class__.__name__}.",
+                show_alert=True,
+            )
         try:
             await app.promote_chat_member(
                 pending["chat_id"],
