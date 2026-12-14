@@ -139,7 +139,7 @@ HELP_CATEGORIES = {
         ("/admin", "Alias of /promote. Reply to a member or use /admin @user [title]."),
         ("/demote @user", "Remove a member's administrator rights. You can also reply to their message with /demote."),
         ("/unadmin", "Alias of /demote. Reply to an administrator or use /unadmin @user."),
-        ("/title [title]", "Set or clear an existing administrator's custom title by reply. Maximum 16 characters."),
+        ("/title [title]", "Set or clear an existing administrator's custom title by reply, or use /title @username [title]. Maximum 16 characters."),
     ]),
     "moderation": ("🛡 MODERATION", [
         ("/warn", "Add a warning to a member. Warnings expire after the configured duration; reaching the limit triggers a ban."),
