@@ -643,10 +643,16 @@ _PROMOTION_TTL = 600
 def _member_can_promote(member):
     if member.status == ChatMemberStatus.OWNER:
         return True
-    return (
-        member.status == ChatMemberStatus.ADMINISTRATOR
-        and bool(getattr(member, "can_promote_members", False))
-    )
+    if member.status != ChatMemberStatus.ADMINISTRATOR:
+        return False
+
+    # PyrogramMod builds may expose administrator rights directly or
+    # through the ChatPrivileges object. Support both representations.
+    direct = getattr(member, "can_promote_members", None)
+    if direct is not None:
+        return bool(direct)
+    privileges = getattr(member, "privileges", None)
+    return bool(getattr(privileges, "can_promote_members", False))
 
 
 async def _promotion_access(chat_id, user_id):
@@ -749,7 +755,23 @@ async def promote_command(_, message):
         return await reply_styled(message, "This installation does not support Telegram admin-rights controls. Please update PyrogramMod.")
 
     token = secrets.token_urlsafe(5).replace("-", "").replace("_", "")[:8]
-    selected = {field: False for field, _ in PROMOTE_RIGHTS}
+    # Start with practical group-admin rights selected. The caller can
+    # still turn any right off before confirming. "Add New Admins" is
+    # intentionally opt-in so a promoted member cannot promote others by default.
+    default_rights = {
+        "can_manage_chat",
+        "can_change_info",
+        "can_delete_messages",
+        "can_restrict_members",
+        "can_invite_users",
+        "can_pin_messages",
+        "can_manage_video_chats",
+        "can_manage_topics",
+    }
+    selected = {
+        field: field in default_rights
+        for field, _ in PROMOTE_RIGHTS
+    }
     _PENDING_PROMOTIONS[token] = {
         "chat_id": message.chat.id,
         "target_id": target.id,
@@ -830,11 +852,13 @@ async def promote_callback(_, query):
                 pending["target_id"],
                 privileges=privileges,
             )
-        except RPCError as error:
-            return await query.answer(
-                f"Telegram could not promote this member ({error.__class__.__name__}). Check the bot's rights and the target's status.",
-                show_alert=True,
+        except (RPCError, TypeError, ValueError) as error:
+            detail = str(error).strip().replace("\n", " ")
+            message_text = (
+                f"Promotion failed: {error.__class__.__name__}"
+                + (f" — {detail}" if detail else "")
             )
+            return await query.answer(message_text[:190], show_alert=True)
 
         title_note = ""
         if pending.get("title"):
