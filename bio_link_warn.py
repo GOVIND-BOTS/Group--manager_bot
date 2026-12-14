@@ -112,10 +112,10 @@ def _bio_panel_keyboard(chat_id: int):
 def _bio_panel_text(chat_id: int):
     state = "🟢 ON" if enabled(chat_id, "check_links") else "🔴 OFF"
     return (
-        "🔎 **BIO LINK SCANNER**\\n\\n"
-        f"**Live bio checking:** {state}\\n"
-        "When ON, members with Telegram group/channel links in their bio receive warnings as they message.\\n\\n"
-        "**Manual scan:** Press SCAN NOW to scan current group members and notify matching members once.\\n"
+        "🔎 **BIO LINK SCANNER**\n\n"
+        f"**Live bio checking:** {state}\n"
+        "When ON, members with Telegram group/channel links in their bio receive warnings as they message.\n\n"
+        "**Manual scan:** Press SCAN NOW to scan current group members and notify matching members once.\n"
         "Admins are excluded. The live-check switch does not disable manual scans."
     )
 
@@ -138,8 +138,8 @@ async def _run_bio_scan(client: Client, chat_id: int, status_msg):
                     await client.send_message(
                         chat_id,
                         stylize_text(
-                            f"⚠️ {user.mention}\\n\\n"
-                            "Aapke **bio** mein Telegram group/channel ka link hai.\\n"
+                            f"⚠️ {user.mention}\n\n"
+                            "Aapke **bio** mein Telegram group/channel ka link hai.\n"
                             "Kripya bio se link hata den, warna aage warning / ban ho sakta hai."
                         )
                     )
@@ -160,8 +160,8 @@ async def _run_bio_scan(client: Client, chat_id: int, status_msg):
         return
     await status_msg.edit_text(
         stylize_text(
-            f"✅ Scan complete!\\n\\n"
-            f"• Checked: {checked} members\\n"
+            f"✅ Scan complete!\n\n"
+            f"• Checked: {checked} members\n"
             f"• Bio mein link wale (1st time notify): {notified_count}"
         ),
         reply_markup=_bio_panel_keyboard(chat_id),
@@ -230,7 +230,7 @@ def register_bio_link_handlers(app: Client):
             reply_markup=_bio_panel_keyboard(message.chat.id),
         )
 
-    @app.on_callback_query(filters.regex(r"^bio:(toggle|scan|panel):-?\\d+$"))
+    @app.on_callback_query(filters.regex(r"^bio:(toggle|scan|panel):-?\d+$"))
     async def bio_panel_callback(client: Client, query):
         parts = query.data.split(":")
         action = parts[1]
