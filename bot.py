@@ -928,7 +928,7 @@ async def admin_title_command(_, message):
         )
 
     if title:
-        await reply_styled(message, f"✅ Custom administrator title set to <b>{html.escape(title)}</b> for {target.mention}.")
+        await reply_styled(message, f"✅ Custom administrator title set to <b>{html.escape(title)}</b> for {target.mention}.", parse_mode=ParseMode.HTML)
     else:
         await reply_styled(message, f"✅ Custom administrator title cleared for {target.mention}.")
 
