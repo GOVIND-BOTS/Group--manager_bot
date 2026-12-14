@@ -10,12 +10,14 @@ if sys.version_info >= (3, 10):
 import os
 import re
 import json
+import secrets
+import inspect
 from urllib.parse import urlsplit
 from pathlib import Path
 from datetime import datetime, timezone
 
 from pyrogram import Client, filters, idle
-from pyrogram.types import InlineKeyboardMarkup, ChatPermissions
+from pyrogram.types import InlineKeyboardMarkup, ChatPermissions, ChatPrivileges
 from pyrogram.enums import ChatMemberStatus, ParseMode
 from pyrogram.errors import ChatAdminRequired, UserAdminInvalid, RPCError, ButtonUrlInvalid
 
@@ -141,6 +143,7 @@ HELP_CATEGORIES = {
         ("/unban", "Use /unban @username or reply to a user to remove their group ban."),
         ("/mute", "Reply to a user or use /mute @username. Restricts their messages and media."),
         ("/unmute", "Restores message permissions for a muted member."),
+        ("/promote", "Reply to a member with /promote to open an interactive admin-rights panel. Toggle each permission, then confirm."),
     ]),
     "global": ("🌍 GLOBAL MODERATION", [
         ("/gban", "Adds a user to the bot's global-ban list and bans them in this group. The list is enforced in groups where the bot is present."),
@@ -591,6 +594,228 @@ def _parse_duration(value):
     scale = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800}[match.group(2)]
     seconds = amount * scale
     return seconds if 60 <= seconds <= 31536000 else None
+
+
+
+# ==================== INTERACTIVE PROMOTION ====================
+# Keep the pending panel in memory only; every callback re-checks Telegram rights.
+PROMOTE_RIGHTS = [
+    ("can_manage_chat", "Manage Chat"),
+    ("can_change_info", "Change Group Info"),
+    ("can_delete_messages", "Delete Messages"),
+    ("can_restrict_members", "Ban Users"),
+    ("can_invite_users", "Invite Users"),
+    ("can_pin_messages", "Pin Messages"),
+    ("can_promote_members", "Add New Admins"),
+    ("can_manage_video_chats", "Manage Video Chats"),
+    ("can_manage_topics", "Manage Topics"),
+    ("can_post_messages", "Post Messages"),
+    ("can_edit_messages", "Edit Messages"),
+    ("can_post_stories", "Post Stories"),
+    ("can_edit_stories", "Edit Stories"),
+    ("can_delete_stories", "Delete Stories"),
+    ("is_anonymous", "Anonymous Admin"),
+]
+try:
+    _CHAT_PRIVILEGE_FIELDS = set(inspect.signature(ChatPrivileges).parameters)
+except (TypeError, ValueError):
+    _CHAT_PRIVILEGE_FIELDS = set()
+
+# Only expose rights supported by the installed PyrogramMod ChatPrivileges model.
+PROMOTE_RIGHTS = [
+    (field, label) for field, label in PROMOTE_RIGHTS
+    if field in _CHAT_PRIVILEGE_FIELDS
+]
+_PENDING_PROMOTIONS = {}
+_PROMOTION_TTL = 600
+
+
+def _member_can_promote(member):
+    if member.status == ChatMemberStatus.OWNER:
+        return True
+    return (
+        member.status == ChatMemberStatus.ADMINISTRATOR
+        and bool(getattr(member, "can_promote_members", False))
+    )
+
+
+async def _promotion_access(chat_id, user_id):
+    """Return a human-readable error if either the requester or bot lacks rights."""
+    try:
+        requester = await app.get_chat_member(chat_id, user_id)
+    except RPCError:
+        return "Unable to verify your administrator permissions. Please try again."
+    if not _member_can_promote(requester):
+        return "You need the Add New Admins permission to use /promote."
+
+    try:
+        bot_user = await app.get_me()
+        bot_member = await app.get_chat_member(chat_id, bot_user.id)
+    except RPCError:
+        return "I could not verify my administrator permissions. Please make me an admin."
+    if not _member_can_promote(bot_member):
+        return "I need the Add New Admins permission. Please update my administrator rights."
+    return None
+
+
+def _promotion_keyboard(token, selected):
+    rows = []
+    for index, (field, label) in enumerate(PROMOTE_RIGHTS):
+        enabled = bool(selected.get(field, False))
+        rows.append([
+            styled_button(
+                f"{'🟢' if enabled else '⚪'} {label}: {'ON' if enabled else 'OFF'}",
+                callback_data=f"promote:toggle:{token}:{index}",
+                style="success" if enabled else "primary",
+            )
+        ])
+    rows.append([
+        styled_button("✅ CONFIRM PROMOTION", callback_data=f"promote:confirm:{token}", style="success"),
+        styled_button("✖ CANCEL", callback_data=f"promote:cancel:{token}", style="danger"),
+    ])
+    return InlineKeyboardMarkup(rows)
+
+
+def _promotion_panel_text(user, selected):
+    enabled_count = sum(bool(value) for value in selected.values())
+    return (
+        "<b>👑 ADMIN PROMOTION PANEL</b>\n\n"
+        f"<b>Target:</b> {user.mention}\n"
+        f"<b>User ID:</b> <code>{user.id}</code>\n\n"
+        "Tap each permission to switch it ON or OFF.\n"
+        "Only the selected permissions will be granted after confirmation.\n\n"
+        f"<b>Selected permissions:</b> {enabled_count}/{len(PROMOTE_RIGHTS)}"
+    )
+
+
+@app.on_message(filters.command("promote") & filters.group)
+async def promote_command(_, message):
+    if not message.from_user:
+        return await reply_styled(message, "Unable to identify the command sender.")
+    if not message.reply_to_message or not message.reply_to_message.from_user:
+        return await reply_styled(message, "Reply to the member's message with /promote to open the permission panel.")
+
+    access_error = await _promotion_access(message.chat.id, message.from_user.id)
+    if access_error:
+        return await reply_styled(message, f"❌ {access_error}")
+
+    target = message.reply_to_message.from_user
+    bot_user = await app.get_me()
+    if target.is_bot or target.id == bot_user.id:
+        return await reply_styled(message, "Bot accounts cannot be promoted with this panel.")
+    if target.id == message.from_user.id:
+        return await reply_styled(message, "You cannot promote yourself.")
+
+    try:
+        target_member = await app.get_chat_member(message.chat.id, target.id)
+    except RPCError:
+        return await reply_styled(message, "Unable to find that member in this group.")
+    if target_member.status in (ChatMemberStatus.OWNER, ChatMemberStatus.ADMINISTRATOR):
+        return await reply_styled(message, "That member is already an administrator or the group owner.")
+
+    if not PROMOTE_RIGHTS:
+        return await reply_styled(message, "This installation does not support Telegram admin-rights controls. Please update PyrogramMod.")
+
+    token = secrets.token_urlsafe(5).replace("-", "").replace("_", "")[:8]
+    selected = {field: False for field, _ in PROMOTE_RIGHTS}
+    _PENDING_PROMOTIONS[token] = {
+        "chat_id": message.chat.id,
+        "target_id": target.id,
+        "requester_id": message.from_user.id,
+        "selected": selected,
+        "created_at": datetime.now(timezone.utc).timestamp(),
+    }
+    await reply_styled(
+        message,
+        _promotion_panel_text(target, selected),
+        parse_mode=ParseMode.HTML,
+        reply_markup=_promotion_keyboard(token, selected),
+    )
+
+
+@app.on_callback_query(filters.regex(r"^promote:"))
+async def promote_callback(_, query):
+    parts = query.data.split(":")
+    action = parts[1]
+    token = parts[2]
+    pending = _PENDING_PROMOTIONS.get(token)
+
+    if not pending:
+        return await query.answer("This promotion panel has expired. Run /promote again.", show_alert=True)
+    if query.message.chat.id != pending["chat_id"]:
+        return await query.answer("This panel belongs to another group.", show_alert=True)
+    if not query.from_user or query.from_user.id != pending["requester_id"]:
+        return await query.answer("Only the admin who opened this panel can use it.", show_alert=True)
+    if datetime.now(timezone.utc).timestamp() - pending["created_at"] > _PROMOTION_TTL:
+        _PENDING_PROMOTIONS.pop(token, None)
+        return await query.answer("This panel has expired. Run /promote again.", show_alert=True)
+
+    access_error = await _promotion_access(pending["chat_id"], query.from_user.id)
+    if access_error:
+        _PENDING_PROMOTIONS.pop(token, None)
+        return await query.answer(access_error, show_alert=True)
+
+    if action == "toggle":
+        try:
+            index = int(parts[3])
+            field, _ = PROMOTE_RIGHTS[index]
+        except (IndexError, ValueError):
+            return await query.answer("Invalid permission selection.", show_alert=True)
+        pending["selected"][field] = not pending["selected"].get(field, False)
+        try:
+            target = await app.get_users(pending["target_id"])
+            await query.message.edit_text(
+                stylize_text(_promotion_panel_text(target, pending["selected"])),
+                parse_mode=ParseMode.HTML,
+                reply_markup=_promotion_keyboard(token, pending["selected"]),
+            )
+        except RPCError:
+            return await query.answer("Unable to refresh this panel. Please run /promote again.", show_alert=True)
+        return await query.answer(f"{dict(PROMOTE_RIGHTS)[field]}: {'ON' if pending['selected'][field] else 'OFF'}")
+
+    if action == "cancel":
+        _PENDING_PROMOTIONS.pop(token, None)
+        await query.message.edit_text(stylize_text("Promotion cancelled. No administrator rights were changed."))
+        return await query.answer("Cancelled.")
+
+    if action == "confirm":
+        if not any(pending["selected"].values()):
+            return await query.answer("Select at least one permission before confirming.", show_alert=True)
+        # Verify the target is still a regular group member and the requester/bot still have rights.
+        try:
+            target_member = await app.get_chat_member(pending["chat_id"], pending["target_id"])
+        except RPCError:
+            return await query.answer("The target is no longer available in this group.", show_alert=True)
+        if target_member.status in (ChatMemberStatus.OWNER, ChatMemberStatus.ADMINISTRATOR):
+            _PENDING_PROMOTIONS.pop(token, None)
+            return await query.answer("The target is already an administrator.", show_alert=True)
+
+        privileges = ChatPrivileges(**pending["selected"])
+        try:
+            await app.promote_chat_member(
+                pending["chat_id"],
+                pending["target_id"],
+                privileges=privileges,
+            )
+        except RPCError as error:
+            return await query.answer(
+                f"Telegram could not promote this member ({error.__class__.__name__}). Check the bot's rights and the target's status.",
+                show_alert=True,
+            )
+
+        _PENDING_PROMOTIONS.pop(token, None)
+        selected_labels = [label for field, label in PROMOTE_RIGHTS if pending["selected"].get(field)]
+        result = (
+            "<b>✅ MEMBER PROMOTED SUCCESSFULLY</b>\n\n"
+            f"User ID: <code>{pending['target_id']}</code>\n"
+            f"Granted permissions: {', '.join(selected_labels)}"
+        )
+        await query.message.edit_text(stylize_text(result), parse_mode=ParseMode.HTML)
+        return await query.answer("Promotion successful.")
+
+    await query.answer("Unknown action.", show_alert=True)
+
+# ================== END INTERACTIVE PROMOTION ==================
 
 
 @app.on_message(filters.command(["warn", "unwarn", "warns", "setwarnlimit", "setwarnduration"]))
