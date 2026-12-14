@@ -133,6 +133,11 @@ HELP_CATEGORIES = {
         ("/settings", "Open the per-group interactive settings dashboard. Only group administrators can change settings."),
         ("/config", "Alias of /settings."),
     ]),
+    "admin": ("👑 ADMIN MANAGEMENT", [
+        ("/promote", "Reply to a member's message to open the interactive admin-rights panel. Toggle permissions individually and confirm."),
+        ("/title", "Reply to an administrator with /title Custom Title to set a title (maximum 16 characters). Use /title with no text to clear it."),
+        ("/unadmin", "Reply to an administrator with /unadmin to remove their administrator rights. The group owner cannot be demoted."),
+    ]),
     "moderation": ("🛡 MODERATION", [
         ("/warn", "Add a warning to a member. Warnings expire after the configured duration; reaching the limit triggers a ban."),
         ("/unwarn", "Remove the most recent active warning from a member."),
@@ -143,7 +148,6 @@ HELP_CATEGORIES = {
         ("/unban", "Use /unban @username or reply to a user to remove their group ban."),
         ("/mute", "Reply to a user or use /mute @username. Restricts their messages and media."),
         ("/unmute", "Restores message permissions for a muted member."),
-        ("/promote", "Reply to a member with /promote to open an interactive admin-rights panel. Toggle each permission, then confirm."),
     ]),
     "global": ("🌍 GLOBAL MODERATION", [
         ("/gban", "Adds a user to the bot's global-ban list and bans them in this group. The list is enforced in groups where the bot is present."),
@@ -819,6 +823,117 @@ async def promote_callback(_, query):
     await query.answer("Unknown action.", show_alert=True)
 
 # ================== END INTERACTIVE PROMOTION ==================
+
+# ==================== ADMIN MANAGEMENT COMMANDS ====================
+async def _resolve_replied_member(message, command_name):
+    if not message.reply_to_message or not message.reply_to_message.from_user:
+        await reply_styled(
+            message,
+            f"Reply to the member's message with {command_name}."
+        )
+        return None
+    return message.reply_to_message.from_user
+
+
+@app.on_message(filters.command("unadmin") & filters.group)
+async def unadmin_command(_, message):
+    if not message.from_user:
+        return await reply_styled(message, "Unable to identify the command sender.")
+
+    access_error = await _promotion_access(message.chat.id, message.from_user.id)
+    if access_error:
+        return await reply_styled(message, f"❌ {access_error}")
+
+    target = await _resolve_replied_member(message, "/unadmin")
+    if not target:
+        return
+    bot_user = await app.get_me()
+    if target.id == bot_user.id:
+        return await reply_styled(message, "I cannot remove my own administrator status with this command.")
+    if target.id == message.from_user.id:
+        return await reply_styled(message, "You cannot remove your own administrator status.")
+
+    try:
+        member = await app.get_chat_member(message.chat.id, target.id)
+    except RPCError:
+        return await reply_styled(message, "Unable to find that member in this group.")
+
+    if member.status == ChatMemberStatus.OWNER:
+        return await reply_styled(message, "The group owner cannot be demoted.")
+    if member.status != ChatMemberStatus.ADMINISTRATOR:
+        return await reply_styled(message, "That member is not an administrator.")
+
+    try:
+        # Telegram demotes when every ChatPrivileges flag is False.
+        await app.promote_chat_member(
+            message.chat.id,
+            target.id,
+            privileges=ChatPrivileges(),
+        )
+    except RPCError as error:
+        return await reply_styled(
+            message,
+            f"Unable to remove administrator rights ({error.__class__.__name__}). "
+            "The bot must have sufficient admin rights, and Telegram may prevent it "
+            "from editing an administrator with higher or equal authority."
+        )
+
+    await reply_styled(
+        message,
+        f"✅ Administrator rights removed from {target.mention}."
+    )
+
+
+@app.on_message(filters.command("title") & filters.group)
+async def admin_title_command(_, message):
+    if not message.from_user:
+        return await reply_styled(message, "Unable to identify the command sender.")
+
+    access_error = await _promotion_access(message.chat.id, message.from_user.id)
+    if access_error:
+        return await reply_styled(message, f"❌ {access_error}")
+
+    target = await _resolve_replied_member(message, "/title")
+    if not target:
+        return
+    bot_user = await app.get_me()
+    if target.id == bot_user.id:
+        return await reply_styled(message, "I cannot set a custom administrator title for myself.")
+
+    try:
+        member = await app.get_chat_member(message.chat.id, target.id)
+    except RPCError:
+        return await reply_styled(message, "Unable to find that member in this group.")
+
+    if member.status == ChatMemberStatus.OWNER:
+        return await reply_styled(message, "A custom administrator title cannot be set for the group owner.")
+    if member.status != ChatMemberStatus.ADMINISTRATOR:
+        return await reply_styled(message, "That member is not an administrator. Promote them first.")
+
+    parts = (message.text or "").split(maxsplit=1)
+    title = parts[1].strip() if len(parts) > 1 else ""
+    if len(title) > 16:
+        return await reply_styled(message, "The custom administrator title must be 0–16 characters.")
+    if any(ord(char) > 0xFFFF for char in title):
+        return await reply_styled(message, "Emoji are not supported in custom administrator titles.")
+
+    try:
+        await app.set_administrator_title(message.chat.id, target.id, title)
+    except RPCError as error:
+        return await reply_styled(
+            message,
+            f"Unable to update the administrator title ({error.__class__.__name__}). "
+            "The bot can edit titles only for administrators it is allowed to manage."
+        )
+
+    if title:
+        await reply_styled(message, f"✅ Custom administrator title set to <b>{html.escape(title)}</b> for {target.mention}.")
+    else:
+        await reply_styled(message, f"✅ Custom administrator title cleared for {target.mention}.")
+
+
+# ================== END ADMIN MANAGEMENT COMMANDS ==================
+
 
 
 @app.on_message(filters.command(["warn", "unwarn", "warns", "setwarnlimit", "setwarnduration"]))
