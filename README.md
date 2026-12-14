@@ -8,8 +8,7 @@ A Telegram group-management bot with an interactive, Group Help-inspired setting
 - Global lists: /gban, /ungban, /gmute, /ungmute (enforced only in groups where the bot is present).
 - /help, /commands, /id, /settings.
 - Warning system: /warn, /unwarn, /warns, /setwarnlimit, /setwarnduration.
-- Interactive /promote: reply to a member, toggle supported administrator rights individually, then confirm or cancel. The requester and bot must both have Add New Admins permission; the panel re-checks access on every callback.
-- Admin management: reply with `/title Custom Title` to set an administrator title (up to 16 characters), `/title` to clear it, or `/unadmin` to remove administrator rights. The group owner cannot be demoted.
+- Admin management: `/promote @username [title]` or reply with `/promote [title]` to open the rights panel; a supplied title (up to 16 characters) is applied after confirmation. `/admin` is an alias of `/promote`. Use `/demote @username` or reply with `/demote` to remove admin rights; `/unadmin` is an alias. `/title [title]` by reply sets or clears an existing administrator's custom title. The requester and bot need Add New Admins permission; the group owner cannot be demoted.
 - Welcome customization: /welcome, /setwelcome, /setwelcomeimage, /setwelcomebutton and clear commands.
 - Personal bot clones: /clone, /addclone, /myclones, /stopclone. Tokens are encrypted at rest.
 - Settings categories: Regulation, Anti-Spam, Welcome, Anti-Flood, Goodbye, Alphabets, Captcha, Checks, @Admin, Blocks, Media, Porn, Warns, Night, Tag, Link, Guardian Bot, Approval Mode, Deleting Messages, Language and Other.
@@ -47,7 +46,7 @@ The clone manager starts child bot processes inside the same Railway service. Th
 ## Group settings
 Promote the bot to administrator, then send /settings in the group. Select a category and tap a setting to switch it ON or OFF. The bot checks that the person pressing a settings button is a group administrator.
 
-To promote a member, reply to their message with /promote. Toggle each supported admin right, then press Confirm Promotion or Cancel. Both the command user and the bot must have Add New Admins permission. The panel is restricted to the admin who opened it and expires after 10 minutes. Rights unavailable in the installed PyrogramMod version are not displayed.
+To promote a member, use `/promote @username [title]` or reply to their message with `/promote [title]`. A title is optional and is applied only after you confirm the interactive rights panel. You can also use `/admin` as an alias. To remove admin rights, use `/demote @username` or reply with `/demote`; `/unadmin` is an alias. For an existing admin, reply with `/title Custom Title` to set a title or `/title` to clear it. Titles are limited to 16 characters. Both the command user and the bot must have Add New Admins permission. The promotion panel is restricted to the admin who opened it and expires after 10 minutes. Rights unavailable in the installed PyrogramMod version are not displayed.
 
 All persistent bot state is stored in MongoDB: per-group settings, welcome text/images/buttons, global moderation lists, warning settings, bio-link warning counts and scan-notification history. Data is isolated by BOT_INSTANCE_ID, so personal clones do not overwrite the main bot's state.
 
