@@ -614,6 +614,9 @@ PROMOTE_RIGHTS = [
     ("can_post_stories", "Post Stories"),
     ("can_edit_stories", "Edit Stories"),
     ("can_delete_stories", "Delete Stories"),
+    ("can_manage_direct_messages", "Manage Direct Messages"),
+    ("can_manage_ranks", "Manage Member Ranks"),
+    ("can_manage_linked_peers", "Manage Linked Communities"),
     ("is_anonymous", "Anonymous Admin"),
 ]
 try:
