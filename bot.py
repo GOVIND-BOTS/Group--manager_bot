@@ -879,12 +879,13 @@ async def promote_callback(_, query):
                 if actual is False:
                     missing_rights.append(label)
             if missing_rights:
-                return await query.answer(
-                    "Bot cannot grant these rights because it does not have them: "
-                    + ", ".join(missing_rights[:5])
-                    + ". Update the bot's admin rights, then run /promote again.",
-                    show_alert=True,
-                )
+                # Telegram callback alerts have a strict short-text limit.
+                # Keep the alert compact to avoid MESSAGE_TOO_LONG.
+                alert_text = "Bot lacks: " + ", ".join(missing_rights[:4])
+                if len(missing_rights) > 4:
+                    alert_text += f" (+{len(missing_rights) - 4} more)"
+                alert_text = alert_text[:180]
+                return await query.answer(alert_text, show_alert=True)
 
         try:
             privileges = ChatPrivileges(**pending["selected"])
