@@ -165,7 +165,7 @@ HELP_CATEGORIES = {
         ("Media Locks", "Use Settings → Media to block selected photos, videos, stickers, GIFs, voice messages or documents."),
     ]),
     "bio": ("🔎 BIO LINK PROTECTION", [
-        ("/scanbio", "Scans group members and notifies members whose bio contains a Telegram group/channel link. Admin-only."),
+        ("/scanbio", "Opens a colored Bio Scanner panel. Toggle live bio-link checking ON/OFF or press SCAN NOW to scan current members. Admin-only."),
         ("/resetbiowarn", "Reply to a member's message with this command to reset their bio-link warning count. Admin-only."),
         ("Bio enforcement", "The Checks → Telegram links in bio switch controls live bio-link warning enforcement. The configured warning limit is 6."),
     ]),
