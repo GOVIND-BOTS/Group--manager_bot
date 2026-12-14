@@ -189,6 +189,11 @@ def _set(chat_id, key, value):
     _CACHE.setdefault(str(chat_id), {})[key] = bool(value)
     _save()
 
+
+def set_enabled(chat_id, key, value):
+    """Public per-group settings setter for feature modules."""
+    _set(chat_id, key, value)
+
 async def _is_admin(client, chat_id, user_id):
     try:
         member = await client.get_chat_member(chat_id, user_id)
