@@ -9,6 +9,7 @@ A Telegram group-management bot with an interactive, Group Help-inspired setting
 - /help, /commands, /id, /settings.
 - Warning system: /warn, /unwarn, /warns, /setwarnlimit, /setwarnduration.
 - Interactive /promote: reply to a member, toggle supported administrator rights individually, then confirm or cancel. The requester and bot must both have Add New Admins permission; the panel re-checks access on every callback.
+- Admin management: reply with `/title Custom Title` to set an administrator title (up to 16 characters), `/title` to clear it, or `/unadmin` to remove administrator rights. The group owner cannot be demoted.
 - Welcome customization: /welcome, /setwelcome, /setwelcomeimage, /setwelcomebutton and clear commands.
 - Personal bot clones: /clone, /addclone, /myclones, /stopclone. Tokens are encrypted at rest.
 - Settings categories: Regulation, Anti-Spam, Welcome, Anti-Flood, Goodbye, Alphabets, Captcha, Checks, @Admin, Blocks, Media, Porn, Warns, Night, Tag, Link, Guardian Bot, Approval Mode, Deleting Messages, Language and Other.
