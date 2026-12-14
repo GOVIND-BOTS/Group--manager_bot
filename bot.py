@@ -135,9 +135,11 @@ HELP_CATEGORIES = {
         ("/config", "Alias of /settings."),
     ]),
     "admin": ("👑 ADMIN MANAGEMENT", [
-        ("/promote", "Reply to a member's message to open the interactive admin-rights panel. Toggle permissions individually and confirm."),
-        ("/title", "Reply to an administrator with /title Custom Title to set a title (maximum 16 characters). Use /title with no text to clear it."),
-        ("/unadmin", "Reply to an administrator with /unadmin to remove their administrator rights. The group owner cannot be demoted."),
+        ("/promote @user [title]", "Promote a member. Add a title after the username, or reply to a member with /promote [title]. Without a title, the rights panel opens."),
+        ("/admin", "Alias of /promote. Reply to a member or use /admin @user [title]."),
+        ("/demote @user", "Remove a member's administrator rights. You can also reply to their message with /demote."),
+        ("/unadmin", "Alias of /demote. Reply to an administrator or use /unadmin @user."),
+        ("/title [title]", "Set or clear an existing administrator's custom title by reply. Maximum 16 characters."),
     ]),
     "moderation": ("🛡 MODERATION", [
         ("/warn", "Add a warning to a member. Warnings expire after the configured duration; reaching the limit triggers a ban."),
@@ -696,18 +698,40 @@ def _promotion_panel_text(user, selected):
     )
 
 
-@app.on_message(filters.command("promote") & filters.group)
+@app.on_message(filters.command(["promote", "admin"]) & filters.group)
 async def promote_command(_, message):
     if not message.from_user:
         return await reply_styled(message, "Unable to identify the command sender.")
-    if not message.reply_to_message or not message.reply_to_message.from_user:
-        return await reply_styled(message, "Reply to the member's message with /promote to open the permission panel.")
+
+    # Reply form: /promote [custom title]
+    # Username form: /promote @username [custom title]
+    args = (message.text or "").split(maxsplit=1)
+    argument_text = args[1].strip() if len(args) > 1 else ""
+    title = ""
+    target = None
+
+    if message.reply_to_message and message.reply_to_message.from_user:
+        target = message.reply_to_message.from_user
+        title = argument_text
+    elif argument_text:
+        pieces = argument_text.split(maxsplit=1)
+        username = pieces[0].strip()
+        title = pieces[1].strip() if len(pieces) > 1 else ""
+        if not username.startswith("@"):
+            return await reply_styled(message, "Use /promote @username [custom title], or reply to a member with /promote [custom title].")
+        try:
+            target = await app.get_users(username)
+        except RPCError:
+            return await reply_styled(message, "I could not find that Telegram username.")
+    else:
+        return await reply_styled(message, "Reply to a member with /promote [title], or use /promote @username [title].")
+
+    if title and (len(title) > 16 or any(ord(char) > 0xFFFF for char in title)):
+        return await reply_styled(message, "The custom administrator title must be 0–16 characters and cannot contain emoji.")
 
     access_error = await _promotion_access(message.chat.id, message.from_user.id)
     if access_error:
         return await reply_styled(message, f"❌ {access_error}")
-
-    target = message.reply_to_message.from_user
     bot_user = await app.get_me()
     if target.is_bot or target.id == bot_user.id:
         return await reply_styled(message, "Bot accounts cannot be promoted with this panel.")
@@ -731,6 +755,7 @@ async def promote_command(_, message):
         "target_id": target.id,
         "requester_id": message.from_user.id,
         "selected": selected,
+        "title": title,
         "created_at": datetime.now(timezone.utc).timestamp(),
     }
     await reply_styled(
@@ -811,12 +836,26 @@ async def promote_callback(_, query):
                 show_alert=True,
             )
 
+        title_note = ""
+        if pending.get("title"):
+            try:
+                await app.set_administrator_title(
+                    pending["chat_id"], pending["target_id"], pending["title"]
+                )
+                title_note = f"\nCustom title: <b>{html.escape(pending['title'])}</b>"
+            except RPCError as error:
+                title_note = (
+                    f"\n⚠️ Promotion succeeded, but the title could not be set "
+                    f"({error.__class__.__name__}). You can retry with /title by reply."
+                )
+
         _PENDING_PROMOTIONS.pop(token, None)
         selected_labels = [label for field, label in PROMOTE_RIGHTS if pending["selected"].get(field)]
         result = (
             "<b>✅ MEMBER PROMOTED SUCCESSFULLY</b>\n\n"
             f"User ID: <code>{pending['target_id']}</code>\n"
             f"Granted permissions: {', '.join(selected_labels)}"
+            f"{title_note}"
         )
         await query.message.edit_text(stylize_text(result), parse_mode=ParseMode.HTML)
         return await query.answer("Promotion successful.")
@@ -836,7 +875,7 @@ async def _resolve_replied_member(message, command_name):
     return message.reply_to_message.from_user
 
 
-@app.on_message(filters.command("unadmin") & filters.group)
+@app.on_message(filters.command(["demote", "unadmin"]) & filters.group)
 async def unadmin_command(_, message):
     if not message.from_user:
         return await reply_styled(message, "Unable to identify the command sender.")
@@ -845,9 +884,17 @@ async def unadmin_command(_, message):
     if access_error:
         return await reply_styled(message, f"❌ {access_error}")
 
-    target = await _resolve_replied_member(message, "/unadmin")
-    if not target:
-        return
+    target = None
+    args = (message.text or "").split(maxsplit=1)
+    if message.reply_to_message and message.reply_to_message.from_user:
+        target = message.reply_to_message.from_user
+    elif len(args) > 1 and args[1].strip().startswith("@"):
+        try:
+            target = await app.get_users(args[1].strip().split()[0])
+        except RPCError:
+            return await reply_styled(message, "I could not find that Telegram username.")
+    else:
+        return await reply_styled(message, "Reply to an administrator with /demote, or use /demote @username.")
     bot_user = await app.get_me()
     if target.id == bot_user.id:
         return await reply_styled(message, "I cannot remove my own administrator status with this command.")
@@ -894,9 +941,17 @@ async def admin_title_command(_, message):
     if access_error:
         return await reply_styled(message, f"❌ {access_error}")
 
-    target = await _resolve_replied_member(message, "/title")
-    if not target:
-        return
+    target = None
+    args = (message.text or "").split(maxsplit=1)
+    if message.reply_to_message and message.reply_to_message.from_user:
+        target = message.reply_to_message.from_user
+    elif len(args) > 1 and args[1].strip().startswith("@"):
+        try:
+            target = await app.get_users(args[1].strip().split()[0])
+        except RPCError:
+            return await reply_styled(message, "I could not find that Telegram username.")
+    else:
+        return await reply_styled(message, "Reply to an administrator with /title [custom title].")
     bot_user = await app.get_me()
     if target.id == bot_user.id:
         return await reply_styled(message, "I cannot set a custom administrator title for myself.")
