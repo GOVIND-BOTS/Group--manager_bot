@@ -8,6 +8,7 @@ A Telegram group-management bot with an interactive, Group Help-inspired setting
 - Global lists: /gban, /ungban, /gmute, /ungmute (enforced only in groups where the bot is present).
 - /help, /commands, /id, /settings.
 - Warning system: /warn, /unwarn, /warns, /setwarnlimit, /setwarnduration.
+- Interactive /promote: reply to a member, toggle supported administrator rights individually, then confirm or cancel. The requester and bot must both have Add New Admins permission; the panel re-checks access on every callback.
 - Welcome customization: /welcome, /setwelcome, /setwelcomeimage, /setwelcomebutton and clear commands.
 - Personal bot clones: /clone, /addclone, /myclones, /stopclone. Tokens are encrypted at rest.
 - Settings categories: Regulation, Anti-Spam, Welcome, Anti-Flood, Goodbye, Alphabets, Captcha, Checks, @Admin, Blocks, Media, Porn, Warns, Night, Tag, Link, Guardian Bot, Approval Mode, Deleting Messages, Language and Other.
@@ -44,6 +45,8 @@ The clone manager starts child bot processes inside the same Railway service. Th
 
 ## Group settings
 Promote the bot to administrator, then send /settings in the group. Select a category and tap a setting to switch it ON or OFF. The bot checks that the person pressing a settings button is a group administrator.
+
+To promote a member, reply to their message with /promote. Toggle each supported admin right, then press Confirm Promotion or Cancel. Both the command user and the bot must have Add New Admins permission. The panel is restricted to the admin who opened it and expires after 10 minutes. Rights unavailable in the installed PyrogramMod version are not displayed.
 
 All persistent bot state is stored in MongoDB: per-group settings, welcome text/images/buttons, global moderation lists, warning settings, bio-link warning counts and scan-notification history. Data is isolated by BOT_INSTANCE_ID, so personal clones do not overwrite the main bot's state.
 
