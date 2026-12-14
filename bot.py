@@ -1,5 +1,6 @@
 import asyncio
 import sys
+import html
 
 if sys.version_info >= (3, 10):
     try:
