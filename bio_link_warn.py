@@ -226,7 +226,7 @@ def register_bio_link_handlers(app: Client):
             return
         await reply_styled(
             message,
-            stylize_text(_bio_panel_text(message.chat.id)),
+            _bio_panel_text(message.chat.id),
             reply_markup=_bio_panel_keyboard(message.chat.id),
         )
 
