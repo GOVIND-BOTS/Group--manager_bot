@@ -3,10 +3,10 @@ import os
 import json
 from pathlib import Path
 from pyrogram import Client, filters
-from pyrogram.types import Message
+from pyrogram.types import Message, InlineKeyboardMarkup
 from pyrogram.enums import ChatMemberStatus
 from pyrogram.errors import RPCError, ChatAdminRequired, UserAdminInvalid, FloodWait
-from settings import enabled
+from settings import enabled, set_enabled
 from ui import styled_button, reply_styled, stylize_text
 from storage import load_state, save_state
 import asyncio
@@ -97,6 +97,77 @@ async def has_group_or_channel_link_in_bio(client: Client, user_id: int) -> bool
         pass
     return False
 
+
+def _bio_panel_keyboard(chat_id: int):
+    is_on = enabled(chat_id, "check_links")
+    toggle_label = "🟢 LIVE BIO CHECK: ON" if is_on else "🔴 LIVE BIO CHECK: OFF"
+    toggle_style = "success" if is_on else "danger"
+    return InlineKeyboardMarkup([
+        [styled_button(toggle_label, callback_data=f"bio:toggle:{chat_id}", style=toggle_style)],
+        [styled_button("🔎 SCAN NOW", callback_data=f"bio:scan:{chat_id}", style="primary")],
+        [styled_button("🔄 REFRESH", callback_data=f"bio:panel:{chat_id}", style="primary")],
+    ])
+
+
+def _bio_panel_text(chat_id: int):
+    state = "🟢 ON" if enabled(chat_id, "check_links") else "🔴 OFF"
+    return (
+        "🔎 **BIO LINK SCANNER**\\n\\n"
+        f"**Live bio checking:** {state}\\n"
+        "When ON, members with Telegram group/channel links in their bio receive warnings as they message.\\n\\n"
+        "**Manual scan:** Press SCAN NOW to scan current group members and notify matching members once.\\n"
+        "Admins are excluded. The live-check switch does not disable manual scans."
+    )
+
+
+async def _run_bio_scan(client: Client, chat_id: int, status_msg):
+    notified_count = 0
+    checked = 0
+    try:
+        async for member in client.get_chat_members(chat_id):
+            user = member.user
+            if not user or user.is_bot:
+                continue
+            if member.status in (ChatMemberStatus.OWNER, ChatMemberStatus.ADMINISTRATOR):
+                continue
+            checked += 1
+            if is_already_notified(chat_id, user.id):
+                continue
+            if await has_group_or_channel_link_in_bio(client, user.id):
+                try:
+                    await client.send_message(
+                        chat_id,
+                        stylize_text(
+                            f"⚠️ {user.mention}\\n\\n"
+                            "Aapke **bio** mein Telegram group/channel ka link hai.\\n"
+                            "Kripya bio se link hata den, warna aage warning / ban ho sakta hai."
+                        )
+                    )
+                    mark_notified(chat_id, user.id)
+                    notified_count += 1
+                    await asyncio.sleep(1.5)
+                except FloodWait as e:
+                    await asyncio.sleep(e.value + 1)
+                except RPCError:
+                    pass
+            if checked % 50 == 0:
+                await asyncio.sleep(1)
+    except Exception as e:
+        await status_msg.edit_text(
+            stylize_text(f"❌ Scan mein error aaya: {e}"),
+            reply_markup=_bio_panel_keyboard(chat_id),
+        )
+        return
+    await status_msg.edit_text(
+        stylize_text(
+            f"✅ Scan complete!\\n\\n"
+            f"• Checked: {checked} members\\n"
+            f"• Bio mein link wale (1st time notify): {notified_count}"
+        ),
+        reply_markup=_bio_panel_keyboard(chat_id),
+    )
+
+
 def register_bio_link_handlers(app: Client):
     """
     bot.py mein yeh call karo:
@@ -147,65 +218,50 @@ def register_bio_link_handlers(app: Client):
         except RPCError:
             pass
 
-    # ========== 2. Admin command: Group ke members scan karke 1 baar tag karo ==========
+    # ========== 2. Bio scanner control panel and manual scan ==========
     @app.on_message(filters.command("scanbio") & filters.group)
     async def scan_bio_command(client: Client, message: Message):
-        if not await is_user_admin(client, message.chat.id, message.from_user.id):
-            await reply_styled(message, "❌ Sirf admins use kar sakte hain.")
+        if not message.from_user or not await is_user_admin(client, message.chat.id, message.from_user.id):
+            await reply_styled(message, "❌ Sirf group admins use kar sakte hain.")
             return
+        await reply_styled(
+            message,
+            stylize_text(_bio_panel_text(message.chat.id)),
+            reply_markup=_bio_panel_keyboard(message.chat.id),
+        )
 
-        status_msg = await reply_styled(message, "🔍 Members scan kar raha hoon... thoda time lagega.")
+    @app.on_callback_query(filters.regex(r"^bio:(toggle|scan|panel):-?\\d+$"))
+    async def bio_panel_callback(client: Client, query):
+        parts = query.data.split(":")
+        action = parts[1]
+        chat_id = int(parts[2])
+        if not query.message or query.message.chat.id != chat_id:
+            return await query.answer("This panel belongs to another group.", show_alert=True)
+        if not query.from_user or not await is_user_admin(client, chat_id, query.from_user.id):
+            return await query.answer("Only group admins can control Bio Scanner.", show_alert=True)
 
-        chat_id = message.chat.id
-        notified_count = 0
-        checked = 0
-
-        try:
-            async for member in client.get_chat_members(chat_id):
-                user = member.user
-                if not user or user.is_bot:
-                    continue
-
-                # Admins skip
-                if member.status in (ChatMemberStatus.OWNER, ChatMemberStatus.ADMINISTRATOR):
-                    continue
-
-                checked += 1
-
-                # Pehle se notify kiya hua hai toh skip
-                if is_already_notified(chat_id, user.id):
-                    continue
-
-                # Bio check
-                if await has_group_or_channel_link_in_bio(client, user.id):
-                    try:
-                        await client.send_message(
-                            chat_id,
-                            stylize_text(f"⚠️ {user.mention}\n\n"
-                            f"Aapke **bio** mein Telegram group/channel ka link hai.\n"
-                            f"Kripya bio se link hata den, warna aage warning / ban ho sakta hai.")
-                        )
-                        mark_notified(chat_id, user.id)
-                        notified_count += 1
-                        await asyncio.sleep(1.5)  # flood wait se bachne ke liye
-                    except FloodWait as e:
-                        await asyncio.sleep(e.value + 1)
-                    except RPCError:
-                        pass
-
-                # Bahut bade groups mein thoda break
-                if checked % 50 == 0:
-                    await asyncio.sleep(1)
-
-        except Exception as e:
-            await status_msg.edit_text(stylize_text(f"❌ Scan mein error aaya: {e}"))
-            return
-
-        await status_msg.edit_text(stylize_text(
-            f"✅ Scan complete!\n\n"
-            f"• Checked: {checked} members\n"
-            f"• Bio mein link wale (1st time notify): {notified_count}"
-        ))
+        if action == "toggle":
+            set_enabled(chat_id, "check_links", not enabled(chat_id, "check_links"))
+            await query.message.edit_text(
+                stylize_text(_bio_panel_text(chat_id)),
+                reply_markup=_bio_panel_keyboard(chat_id),
+            )
+            return await query.answer(
+                "Live bio checking is now " + ("ON." if enabled(chat_id, "check_links") else "OFF.")
+            )
+        if action == "panel":
+            await query.message.edit_text(
+                stylize_text(_bio_panel_text(chat_id)),
+                reply_markup=_bio_panel_keyboard(chat_id),
+            )
+            return await query.answer("Status refreshed.")
+        if action == "scan":
+            await query.answer("Member scan started.")
+            await query.message.edit_text(
+                stylize_text("🔍 Scanning group members... please wait."),
+                reply_markup=None,
+            )
+            await _run_bio_scan(client, chat_id, query.message)
 
     # ========== 3. Warns reset command ==========
     @app.on_message(filters.command("resetbiowarn") & filters.group)
