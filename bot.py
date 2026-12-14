@@ -943,15 +943,19 @@ async def admin_title_command(_, message):
 
     target = None
     args = (message.text or "").split(maxsplit=1)
+    title = ""
     if message.reply_to_message and message.reply_to_message.from_user:
         target = message.reply_to_message.from_user
+        title = args[1].strip() if len(args) > 1 else ""
     elif len(args) > 1 and args[1].strip().startswith("@"):
+        pieces = args[1].strip().split(maxsplit=1)
         try:
-            target = await app.get_users(args[1].strip().split()[0])
+            target = await app.get_users(pieces[0])
         except RPCError:
             return await reply_styled(message, "I could not find that Telegram username.")
+        title = pieces[1].strip() if len(pieces) > 1 else ""
     else:
-        return await reply_styled(message, "Reply to an administrator with /title [custom title].")
+        return await reply_styled(message, "Reply to an administrator with /title [custom title], or use /title @username [custom title].")
     bot_user = await app.get_me()
     if target.id == bot_user.id:
         return await reply_styled(message, "I cannot set a custom administrator title for myself.")
@@ -966,8 +970,6 @@ async def admin_title_command(_, message):
     if member.status != ChatMemberStatus.ADMINISTRATOR:
         return await reply_styled(message, "That member is not an administrator. Promote them first.")
 
-    parts = (message.text or "").split(maxsplit=1)
-    title = parts[1].strip() if len(parts) > 1 else ""
     if len(title) > 16:
         return await reply_styled(message, "The custom administrator title must be 0–16 characters.")
     if any(ord(char) > 0xFFFF for char in title):
