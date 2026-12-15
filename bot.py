@@ -25,6 +25,7 @@ from pyrogram.errors import ChatAdminRequired, UserAdminInvalid, RPCError, Butto
 # ==================== BIO LINK WARN IMPORT ====================
 from bio_link_warn import register_bio_link_handlers
 from settings import register_settings_handlers
+from media_settings import get_media, get_repo_url, register_media_settings_handlers
 from ui import styled_button, reply_styled, stylize_text
 from storage import load_state, save_state
 # =============================================================
@@ -206,6 +207,7 @@ def help_main_keyboard():
 
 def start_keyboard(chat_id, bot_username=None):
     rows = [
+        [styled_button("📦 REPOSITORY", callback_data="gmrepo:show", style="success")],
         [styled_button("📚 HELP & COMMANDS", callback_data="icchelp:home", style="primary")],
         [styled_button("🔐 REQUIRED PERMISSIONS", callback_data="iccperm:show", style="success")],
         [styled_button("📌 HOW TO PROMOTE ME", callback_data="iccpromote:show", style="primary")],
@@ -235,6 +237,16 @@ async def reply_with_safe_buttons(message, text, chat_id=None, image_name=None, 
     markup = markup_override if markup_override is not None else buttons(chat_id)
     safe_markup = callback_only_keyboard(markup)
     image_path = Path("assets") / image_name if image_name else None
+    media_field = "start" if image_name == "start_image.jpg.png" else "help" if image_name == "help_image.jpg.png" else None
+    custom_media = get_media(media_field) if media_field else None
+
+    if custom_media:
+        try:
+            if custom_media.get("type") == "video":
+                return await message.reply_video(video=custom_media["file_id"], caption=text, parse_mode=parse_mode, reply_markup=markup)
+            return await message.reply_photo(photo=custom_media["file_id"], caption=text, parse_mode=parse_mode, reply_markup=markup)
+        except (OSError, RPCError):
+            pass
 
     if image_path and image_path.is_file():
         try:
@@ -430,6 +442,29 @@ async def edit_panel(query, *, caption, parse_mode=None, reply_markup=None):
     return await query.message.edit_text(
         text=caption, parse_mode=parse_mode, reply_markup=reply_markup
     )
+
+
+@app.on_callback_query(filters.regex(r"^gmrepo:show$"))
+async def repository_panel_callback(_, query):
+    repo_url = get_repo_url()
+    if not repo_url:
+        return await query.answer("Repository link has not been configured yet.", show_alert=True)
+    media = get_media("repo")
+    markup = InlineKeyboardMarkup([
+        [styled_button("📦 OPEN REPOSITORY", url=repo_url, style="success")],
+        [styled_button("🏠 HOME", callback_data="iccstart:home")],
+    ])
+    caption = "📦 <b>TEAM ICC MANAGER BOT REPOSITORY</b>\\nOpen the public repository using the button below."
+    try:
+        if media and media.get("type") == "video":
+            await query.message.reply_video(media["file_id"], caption=caption, parse_mode=ParseMode.HTML, reply_markup=markup)
+        elif media:
+            await query.message.reply_photo(media["file_id"], caption=caption, parse_mode=ParseMode.HTML, reply_markup=markup)
+        else:
+            await query.message.reply_text(caption, parse_mode=ParseMode.HTML, reply_markup=markup)
+        await query.answer()
+    except RPCError:
+        await query.answer("Could not send repository panel media.", show_alert=True)
 
 
 @app.on_callback_query(filters.regex(r"^icchelp:"))
@@ -1312,6 +1347,7 @@ async def id_handler(_, message):
 # ==================== HANDLER REGISTRATION ====================
 register_bio_link_handlers(app)
 register_settings_handlers(app)
+register_media_settings_handlers(app, OWNER_ID)
 if not IS_CLONE:
     from clone_manager import register_clone_handlers, start_saved_clones, stop_all_clones
     register_clone_handlers(app, API_ID, API_HASH)
