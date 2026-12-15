@@ -8,6 +8,8 @@ A Telegram group-management bot with an interactive, Group Help-inspired setting
 - Per-group blockword and phrase moderation: `/addblocklist word [reason]`, `/addblocklist "two word phrase" [reason]`, `/blocklist`, `/rmblocklist "phrase"`, `/clearblocklist`. Matching member messages are deleted; admins are exempt. Entries persist in MongoDB.
 - Global lists: /gban, /ungban, /gmute, /ungmute (enforced only in groups where the bot is present).
 - /help, /commands, /id, /settings.
+- Start panel repository button with configurable GitHub repository URL (`REPO_URL` or `/setrepo`).
+- Owner-only `/addvar` media panel: configure separate START, HELP and REPO photo/video panels; settings persist in MongoDB and support individual reset.
 - Warning system: /warn, /unwarn, /warns, /setwarnlimit, /setwarnduration.
 - Admin management: `/promote @username [title]` or reply with `/promote [title]` to open the rights panel; a supplied title (up to 16 characters) is applied after confirmation. `/admin` is an alias of `/promote`. Use `/demote @username` or reply with `/demote` to remove admin rights; `/unadmin` is an alias. `/title [title]` by reply, or `/title @username [title]`, sets or clears an existing administrator's custom title. The requester and bot need Add New Admins permission; the group owner cannot be demoted.
 - Welcome customization: /welcome, /setwelcome, /setwelcomeimage, /setwelcomebutton and clear commands.
@@ -26,7 +28,7 @@ Set these in your hosting provider. Do not commit real credentials.
 - MONGODB_URI
 - CLONE_ENCRYPTION_KEY (needed only for personal bot clones)
 
-Optional: MONGODB_DATABASE (default: group_manager), OWNER_URL, GROUP_URL, CHANNEL_URL, BOT_USERNAME. See .env.example. Credentials are not hardcoded in source.
+Optional: MONGODB_DATABASE (default: group_manager), OWNER_URL, GROUP_URL, CHANNEL_URL, REPO_URL, BOT_USERNAME. See .env.example. See .env.example. Credentials are not hardcoded in source.
 
 ## Setup
 1. Create a bot with @BotFather.
@@ -43,6 +45,9 @@ Optional: MONGODB_DATABASE (default: group_manager), OWNER_URL, GROUP_URL, CHANN
 5. Use `/myclones` and `/stopclone BOT_ID` to manage personal bots.
 
 The clone manager starts child bot processes inside the same Railway service. The persistent volume is required to retain encrypted clone tokens in SQLite. Each clone's group and welcome settings are stored separately in MongoDB using its BOT_INSTANCE_ID.
+
+## Bot presentation settings
+In the bot's private chat, the owner can use `/addvar` and select START, HELP or REPO, then send a photo or video. Use `/setrepo https://github.com/owner/repository` to change the repository destination. Use the reset controls in `/addvar` to restore default media. The settings are saved in MongoDB and survive restarts.
 
 ## Group settings
 Promote the bot to administrator, then send /settings in the group. Select a category and tap a setting to switch it ON or OFF. The bot checks that the person pressing a settings button is a group administrator.
