@@ -3,7 +3,9 @@ import json
 import logging
 import os
 import re
+import shlex
 import time
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from collections import defaultdict, deque
 from pathlib import Path
@@ -101,6 +103,9 @@ def _load_welcome():
 
 
 _WELCOME = load_state("welcome_settings", _load_welcome())
+
+# Per-group word and phrase moderation list.
+_BLOCKLIST = load_state("group_blocklists", {})
 
 
 def _save_welcome():
@@ -243,6 +248,74 @@ def _settings_text(chat_id):
     )
 
 def register_settings_handlers(app):
+    async def _require_group_admin(client, message):
+        if not message.from_user or not await _is_admin(client, message.chat.id, message.from_user.id):
+            await reply_styled(message, "Only group admins can manage these settings.")
+            return False
+        return True
+
+    @app.on_message(filters.command("addblocklist") & filters.group)
+    async def add_blocklist_word(client, message):
+        if not await _require_group_admin(client, message):
+            return
+        raw = (message.text or "").partition(" ")[2].strip()
+        try:
+            parts = shlex.split(raw)
+        except ValueError:
+            return await reply_styled(message, 'Usage: /addblocklist "word or phrase" [reason]')
+        if not parts:
+            return await reply_styled(message, 'Usage: /addblocklist "word or phrase" [reason]')
+        trigger = unicodedata.normalize("NFKC", parts[0]).casefold().strip()
+        reason = " ".join(parts[1:]).strip() or "This word or phrase is not allowed in this group."
+        if not trigger or len(trigger) > 80:
+            return await reply_styled(message, "The blockword must be between 1 and 80 characters.")
+        key = str(message.chat.id)
+        entries = _BLOCKLIST.setdefault(key, [])
+        if any(item.get("trigger") == trigger for item in entries):
+            return await reply_styled(message, "That word or phrase is already in this group's blocklist.")
+        entries.append({"trigger": trigger, "reason": reason[:200]})
+        save_state("group_blocklists", _BLOCKLIST)
+        await reply_styled(message, "Added <code>" + html.escape(trigger) + "</code> to this group's blocklist.")
+
+    @app.on_message(filters.command(["blocklist", "blockwords"]) & filters.group)
+    async def show_blocklist(client, message):
+        if not await _require_group_admin(client, message):
+            return
+        entries = _BLOCKLIST.get(str(message.chat.id), [])
+        if not entries:
+            return await reply_styled(message, "This group has no blockwords configured.")
+        lines = ["• <code>" + html.escape(item["trigger"]) + "</code>" for item in entries[:80]]
+        await reply_styled(message, "<b>Group blocklist</b>\n" + "\n".join(lines))
+
+    @app.on_message(filters.command("rmblocklist") & filters.group)
+    async def remove_blocklist_word(client, message):
+        if not await _require_group_admin(client, message):
+            return
+        raw = (message.text or "").partition(" ")[2].strip()
+        try:
+            parts = shlex.split(raw)
+        except ValueError:
+            parts = []
+        trigger = unicodedata.normalize("NFKC", " ".join(parts)).casefold().strip()
+        if not trigger:
+            return await reply_styled(message, 'Usage: /rmblocklist "word or phrase"')
+        key = str(message.chat.id)
+        entries = _BLOCKLIST.get(key, [])
+        kept = [item for item in entries if item.get("trigger") != trigger]
+        if len(kept) == len(entries):
+            return await reply_styled(message, "That word or phrase was not found.")
+        _BLOCKLIST[key] = kept
+        save_state("group_blocklists", _BLOCKLIST)
+        await reply_styled(message, "Removed <code>" + html.escape(trigger) + "</code> from this group's blocklist.")
+
+    @app.on_message(filters.command("clearblocklist") & filters.group)
+    async def clear_blocklist(client, message):
+        if not await _require_group_admin(client, message):
+            return
+        _BLOCKLIST[str(message.chat.id)] = []
+        save_state("group_blocklists", _BLOCKLIST)
+        await reply_styled(message, "This group's blocklist has been cleared.")
+
     @app.on_message(filters.command(["settings", "config"]) & filters.group)
     async def settings_command(client, message):
         if not message.from_user or not await _is_admin(client, message.chat.id, message.from_user.id):
@@ -449,6 +522,24 @@ def register_settings_handlers(app):
                 try: await message.delete()
                 except RPCError: pass
                 return
+
+        if text:
+            normalized_text = unicodedata.normalize("NFKC", text).casefold()
+            for entry in _BLOCKLIST.get(str(chat_id), []):
+                trigger = entry.get("trigger", "")
+                if not trigger:
+                    continue
+                pattern = r"(?<!\w)" + re.escape(trigger) + r"(?!\w)"
+                if re.search(pattern, normalized_text, flags=re.IGNORECASE):
+                    try:
+                        await message.delete()
+                        await client.send_message(
+                            chat_id,
+                            stylize_text("🚫 " + user.mention + ": message removed because it matched this group's blocklist."),
+                        )
+                    except RPCError:
+                        pass
+                    return
 
         if text and enabled(chat_id, "anti_caps"):
             letters = [x for x in text if x.isalpha()]
