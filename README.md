@@ -5,6 +5,7 @@ A Telegram group-management bot with an interactive, Group Help-inspired setting
 ## Features
 - /start with Owner, Add to Group, Group/Support and Updates links.
 - Moderation: /ban, /unban, /mute, /unmute.
+- Per-group blockword and phrase moderation: `/addblocklist word [reason]`, `/addblocklist "two word phrase" [reason]`, `/blocklist`, `/rmblocklist "phrase"`, `/clearblocklist`. Matching member messages are deleted; admins are exempt. Entries persist in MongoDB.
 - Global lists: /gban, /ungban, /gmute, /ungmute (enforced only in groups where the bot is present).
 - /help, /commands, /id, /settings.
 - Warning system: /warn, /unwarn, /warns, /setwarnlimit, /setwarnduration.
