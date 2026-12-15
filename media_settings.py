@@ -1,5 +1,6 @@
 """Owner-controlled start/help/repository media and repository URL settings."""
 from urllib.parse import urlsplit
+import os
 
 from pyrogram import filters
 from pyrogram.types import InlineKeyboardMarkup
@@ -19,7 +20,7 @@ def get_media(field):
 
 
 def get_repo_url():
-    return (STATE.get("repo_url") or "").strip()
+    return (STATE.get("repo_url") or os.getenv("REPO_URL", "https://github.com/GOVIND-BOTS/Group--manager_bot")).strip()
 
 
 def _save():
