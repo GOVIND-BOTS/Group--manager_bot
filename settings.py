@@ -200,12 +200,30 @@ def set_enabled(chat_id, key, value):
     """Public per-group settings setter for feature modules."""
     _set(chat_id, key, value)
 
+_ADMIN_CACHE = {}
+_ADMIN_CACHE_TTL = 5.0
+
+
 async def _is_admin(client, chat_id, user_id):
+    """Short-lived admin cache avoids one Telegram API request per group message."""
+    key = (chat_id, user_id)
+    now = time.monotonic()
+    cached = _ADMIN_CACHE.get(key)
+    if cached and cached[0] > now:
+        return cached[1]
     try:
         member = await client.get_chat_member(chat_id, user_id)
-        return member.status in (ChatMemberStatus.OWNER, ChatMemberStatus.ADMINISTRATOR)
+        result = member.status in (ChatMemberStatus.OWNER, ChatMemberStatus.ADMINISTRATOR)
     except RPCError:
-        return False
+        result = False
+    if len(_ADMIN_CACHE) > 10000:
+        expired = [item for item, value in _ADMIN_CACHE.items() if value[0] <= now]
+        for item in expired[:5000]:
+            _ADMIN_CACHE.pop(item, None)
+        if len(_ADMIN_CACHE) > 10000:
+            _ADMIN_CACHE.clear()
+    _ADMIN_CACHE[key] = (now + _ADMIN_CACHE_TTL, result)
+    return result
 
 def _main_keyboard(chat_id):
     names = list(CATEGORIES.items())
