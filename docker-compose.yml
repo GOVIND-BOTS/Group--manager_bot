@@ -1,0 +1,20 @@
+services:
+  group-manager:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: govind-bots/team-icc-manager:latest
+    container_name: team-icc-manager
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    environment:
+      BOT_DATA_DIR: /app/data
+      CLONE_DB_PATH: /app/data/clones.sqlite3
+    volumes:
+      - group_manager_data:/app/data
+    stop_grace_period: 30s
+
+volumes:
+  group_manager_data:
