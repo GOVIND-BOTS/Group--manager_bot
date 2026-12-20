@@ -59,6 +59,8 @@ All persistent bot state is stored in MongoDB: per-group settings, welcome text/
 Set MONGODB_URI to your MongoDB Atlas connection string and optionally set MONGODB_DATABASE (default: group_manager). The bot checks the database connection at startup and stops with a clear error if MongoDB is unavailable; it will not silently fall back to temporary local storage. On first startup, existing local JSON data is imported into MongoDB when the corresponding database record does not already exist. Keep the same MongoDB database and credentials across redeployments.
 
 ## Deployment
+
+For the portable Dockerfile and Docker Compose setup, see [DEPLOYMENT.md](DEPLOYMENT.md).
 - Render: use a Background Worker with build command pip install -r requirements.txt and start command python bot.py.
 - VPS: install requirements and run python bot.py under systemd or tmux.
 - Heroku-compatible hosts: use the included Procfile and set the same environment variables.
