@@ -5,8 +5,14 @@ Each bot/clone has an isolated namespace via BOT_INSTANCE_ID.
 import copy
 import os
 import re
+import atexit
+import logging
+from concurrent.futures import ThreadPoolExecutor
 
 from pymongo import MongoClient
+
+LOGGER = logging.getLogger(__name__)
+_WRITE_QUEUE = ThreadPoolExecutor(max_workers=1, thread_name_prefix="mongo-state")
 
 MONGODB_URI = os.getenv("MONGODB_URI", "").strip()
 if not MONGODB_URI:
@@ -19,9 +25,9 @@ DATABASE_NAME = os.getenv("MONGODB_DATABASE", "group_manager").strip() or "group
 
 _client = MongoClient(
     MONGODB_URI,
-    serverSelectionTimeoutMS=10000,
-    connectTimeoutMS=10000,
-    socketTimeoutMS=20000,
+    serverSelectionTimeoutMS=4000,
+    connectTimeoutMS=4000,
+    socketTimeoutMS=8000,
     retryWrites=True,
 )
 # Fail at startup instead of silently running with temporary, non-persistent storage.
@@ -46,10 +52,26 @@ def load_state(key, fallback):
     return copy.deepcopy(document.get("data", initial)) if document else initial
 
 
+def _write_state(key, snapshot):
+    """Persist a detached snapshot without blocking Telegram's event loop."""
+    try:
+        _collection.update_one(
+            {"_id": f"{INSTANCE_ID}:{key}"},
+            {"$set": {"data": snapshot}},
+            upsert=True,
+        )
+    except Exception:
+        LOGGER.exception("MongoDB state write failed for %s", key)
+
+
 def save_state(key, data):
-    """Atomically replace one state document."""
-    _collection.update_one(
-        {"_id": f"{INSTANCE_ID}:{key}"},
-        {"$set": {"data": copy.deepcopy(data)}},
-        upsert=True,
-    )
+    """Queue an ordered MongoDB write so message handlers never wait on I/O."""
+    snapshot = copy.deepcopy(data)
+    _WRITE_QUEUE.submit(_write_state, key, snapshot)
+
+
+def _close_writer():
+    _WRITE_QUEUE.shutdown(wait=True)
+
+
+atexit.register(_close_writer)
