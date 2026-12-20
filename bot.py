@@ -59,6 +59,19 @@ app = Client(
     bot_token=BOT_TOKEN
 )
 
+_BOT_ME = None
+_BOT_ME_LOCK = asyncio.Lock()
+
+
+async def _get_bot_me():
+    """Fetch bot identity once and reuse it for start/callback handlers."""
+    global _BOT_ME
+    if _BOT_ME is None:
+        async with _BOT_ME_LOCK:
+            if _BOT_ME is None:
+                _BOT_ME = await app.get_me()
+    return _BOT_ME
+
 
 def load_data():
     try:
@@ -309,20 +322,30 @@ def buttons(chat_id=None):
     return InlineKeyboardMarkup(rows) if rows else None
 
 
+_COMMAND_ADMIN_CACHE = {}
+_COMMAND_ADMIN_CACHE_TTL = 5.0
+
+
 async def is_admin(message):
     if not message.from_user:
         return False
-
+    key = (message.chat.id, message.from_user.id)
+    now = asyncio.get_running_loop().time()
+    cached = _COMMAND_ADMIN_CACHE.get(key)
+    if cached and cached[0] > now:
+        return cached[1]
     try:
-        member = await app.get_chat_member(
-            message.chat.id, message.from_user.id
-        )
-        return member.status in (
+        member = await app.get_chat_member(*key)
+        result = member.status in (
             ChatMemberStatus.OWNER,
             ChatMemberStatus.ADMINISTRATOR
         )
     except RPCError:
-        return False
+        result = False
+    if len(_COMMAND_ADMIN_CACHE) > 10000:
+        _COMMAND_ADMIN_CACHE.clear()
+    _COMMAND_ADMIN_CACHE[key] = (now + _COMMAND_ADMIN_CACHE_TTL, result)
+    return result
 
 
 async def command_allowed(message):
@@ -418,7 +441,7 @@ async def start_handler(_, message):
         "Commands: <code>/ban</code>, <code>/unban</code>, <code>/mute</code>, <code>/unmute</code>, "
         "<code>/gban</code>, <code>/ungban</code>, <code>/gmute</code>, <code>/ungmute</code>"
     )
-    me = await app.get_me()
+    me = await _get_bot_me()
     await reply_with_safe_buttons(message, text, message.chat.id, "start_image.jpg.png", start_keyboard(message.chat.id, me.username), ParseMode.HTML)
 
 
@@ -547,7 +570,7 @@ async def owner_panel_callback(_, query):
 async def start_home_callback(_, query):
     await edit_panel(query,
         caption=stylize_text("🍃 TEAM ICC MANAGER BOT\nYour all-in-one group management assistant."),
-        reply_markup=start_keyboard(query.message.chat.id, (await app.get_me()).username),
+        reply_markup=start_keyboard(query.message.chat.id, (await _get_bot_me()).username),
     )
     await query.answer()
 
@@ -708,7 +731,7 @@ async def _promotion_access(chat_id, user_id):
         return "You need the Add New Admins permission to use /promote."
 
     try:
-        bot_user = await app.get_me()
+        bot_user = await _get_bot_me()
         bot_member = await app.get_chat_member(chat_id, bot_user.id)
     except RPCError:
         return "I could not verify my administrator permissions. Please make me an admin."
@@ -781,7 +804,7 @@ async def promote_command(_, message):
     access_error = await _promotion_access(message.chat.id, message.from_user.id)
     if access_error:
         return await reply_styled(message, f"❌ {access_error}")
-    bot_user = await app.get_me()
+    bot_user = await _get_bot_me()
     if target.is_bot or target.id == bot_user.id:
         return await reply_styled(message, "Bot accounts cannot be promoted with this panel.")
     if target.id == message.from_user.id:
@@ -893,7 +916,7 @@ async def promote_callback(_, query):
         # sending channels.EditAdmin, so the panel cannot request impossible
         # permissions and return an opaque RIGHT_FORBIDDEN error.
         try:
-            bot_user = await app.get_me()
+            bot_user = await _get_bot_me()
             bot_member = await app.get_chat_member(pending["chat_id"], bot_user.id)
         except RPCError as error:
             return await query.answer(
@@ -1002,7 +1025,7 @@ async def unadmin_command(_, message):
             return await reply_styled(message, "I could not find that Telegram username.")
     else:
         return await reply_styled(message, "Reply to an administrator with /demote, or use /demote @username.")
-    bot_user = await app.get_me()
+    bot_user = await _get_bot_me()
     if target.id == bot_user.id:
         return await reply_styled(message, "I cannot remove my own administrator status with this command.")
     if target.id == message.from_user.id:
@@ -1063,7 +1086,7 @@ async def admin_title_command(_, message):
         title = pieces[1].strip() if len(pieces) > 1 else ""
     else:
         return await reply_styled(message, "Reply to an administrator with /title [custom title], or use /title @username [custom title].")
-    bot_user = await app.get_me()
+    bot_user = await _get_bot_me()
     if target.id == bot_user.id:
         return await reply_styled(message, "I cannot set a custom administrator title for myself.")
 
@@ -1305,7 +1328,7 @@ async def check_new_members(_, message):
 
 @app.on_message(filters.new_chat_members, group=3)
 async def bot_added_setup_guide(_, message):
-    me = await app.get_me()
+    me = await _get_bot_me()
     if not any(member.id == me.id for member in message.new_chat_members):
         return
     text = (
